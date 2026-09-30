@@ -1,0 +1,81 @@
+# OOPD Assignment 2 - Abhiyanshu Anand
+
+Roll Number: MT26009
+
+## Questions Attempted
+
+I attempted all questions from Q1 to Q16.
+
+## Q1 - Journal
+
+Added a `Journal` class derived from `Resource`. It stores ISSN, number of issues per year, and subscription length. The subscription length must be at least 1 year. The cost depends on the number of copies and subscription years.
+
+## Q2 - EBook
+
+Added `EBook` as a derived class of `ElectronicResource`. It stores authors, ISBN, file format, and DRM status.
+
+Some bibliographic information such as authors and ISBN is duplicated between `Book` and `EBook`. This could be reduced by moving the common book-related information into a shared intermediate class or component.
+
+## Q3 - AudioBook and Thesis
+
+`AudioBook` is derived from `ElectronicResource` because it is a digital resource and can reuse the existing electronic-resource licensing and pricing behaviour.
+
+`Thesis` is derived directly from `Resource` because it is a catalogue item and does not need the seat-based licensing model. A thesis can also have zero cost.
+
+## Q4 - Hardcover Pricing
+
+Hardcover books have a 20% surcharge over the listed unit price.
+
+## Q5 - Bulk Pricing
+
+Print purchases of 10 or more copies receive a 10% discount. For electronic resources, seats after the 50th are charged at half price.
+
+## Q6 - Taxes
+
+Print and electronic resources have separate configurable tax rates. Both pre-tax and post-tax amounts are shown in reports, and quota checks use the post-tax amount.
+
+## Q7 - Different-title Quota
+
+Added a limit on the number of different titles that can be purchased in each category. Buying another resource with the same title does not use an additional title slot.
+
+## Q8 - Cancellation
+
+An approved order can be cancelled. The budget and quota usage are refunded and holdings are reduced. The original order stays in the history and a separate cancellation record is added.
+
+## Q9 - Department Budgets
+
+Added separate budgets and quotas for departments. A purchase can be charged to a specified department.
+
+## Q10 - Year-end Rollover
+
+Added configurable carry-forward of part of the unspent budget for the next year. The implementation also reports categories that have crossed the 80% usage level.
+
+## Q11 - All-or-nothing Batch
+
+Added an option for atomic batch processing. When this option is enabled, if any request fails, none of the requests are committed.
+
+## Q12 - Vendors
+
+Added vendor offers with different prices. The cheapest vendor is selected for a purchase, and the vendor used is stored in the order history.
+
+## Q13 - Catalogue Search and Save/Load
+
+Added searches by author, ISBN/ISSN, and publication-year range. Catalogue data can also be saved and loaded. Each saved resource includes its concrete type so the correct derived class can be created while loading.
+
+## Q14 - Lending
+
+Print resources can be borrowed and returned according to the number of copies held. Electronic resources allow concurrent sessions up to the number of licensed seats.
+
+## Q15 - Money and Currency
+
+Added a currency code to `Money`. Adding, subtracting, or comparing different currencies throws an exception.
+
+## Q16 - Assert-based Tests
+
+Replaced the custom test macros with standard C++ `assert` checks while keeping the original test meanings.
+
+## Verification
+
+The test suite passes with:
+
+567/567 checks passed

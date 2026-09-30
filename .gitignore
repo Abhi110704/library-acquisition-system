@@ -1,0 +1,11 @@
+# Build output
+build/
+
+# Compiled binaries
+*.exe
+*.out
+*.o
+*.obj
+
+# Generated catalogue/demo files
+q13_demo_catalog.txt
