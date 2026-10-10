@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstdio>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -251,7 +252,7 @@ static void testCatalog() {
             "B1",
             "dup",
             std::vector<std::string>{},
-            "",
+            "ISBN-DUP",
             "",
             1,
             Money::of(1)
@@ -2841,6 +2842,156 @@ static void testMoneyCurrencies() {
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(Money::of(1, 0, "")); }));
 }
 
+
+static void testInputHardening() {
+    using Limits = std::numeric_limits<std::int64_t>;
+    const auto maxMinor = Limits::max();
+    const auto minMinor = Limits::min();
+
+    // Boundary representation must not overflow while formatting INT64_MIN.
+    ++g_checks;
+    assert(Money::fromMinor(minMinor).toString() == "-92233720368547758.08");
+
+    // Money arithmetic must fail explicitly rather than wrap into a wrong price.
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)(Money::fromMinor(maxMinor) + Money::fromMinor(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)(Money::fromMinor(minMinor) - Money::fromMinor(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)(Money::fromMinor(maxMinor) * 2);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)(Money::fromMinor(minMinor) * -1);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)Money::of(maxMinor / 100 + 1);
+    }));
+
+    // Percentage calculation preserves currency, rounds down in minor units,
+    // and rejects an invalid negative percentage.
+    ++g_checks;
+    assert(Money::fromMinor(199, "USD").percentOf(50) == Money::fromMinor(99, "USD"));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Money::of(1).percentOf(-1);
+    }));
+
+    // Currency codes must be exactly three uppercase ASCII letters.
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Money::fromMinor(1, "US$");
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Money::fromMinor(1, "usd");
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Money::fromMinor(1, "US");
+    }));
+
+    // Constructors reject blank identifiers/titles and nonsensical required fields.
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Book("   ", "Title", {}, "ISBN", "Publisher", 2024, Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Book("ID", "   ", {}, "ISBN", "Publisher", 2024, Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Book("ID", "Title", {}, "ISBN", "Publisher", 0, Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Book("ID", "Title", {}, "   ", "Publisher", 2024, Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Journal("J", "Title", "ISSN", 0, "Publisher", 2024, Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)AudioBook("A", "Title", "Narrator", 0, "Publisher", 2024,
+                        Money::of(1), "https://example.com/audio");
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)ElectronicResource("R", "Title", "Publisher", 2024, Money::of(1), "   ");
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)EBook("E", "Title", {}, "ISBN", "Publisher", 2024, Money::of(1),
+                    "https://example.com/ebook", static_cast<EBookFormat>(999));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Book("ID", "Title", {}, "ISBN", "Publisher", 2024, Money::of(1),
+                   1, static_cast<Binding>(999));
+    }));
+
+    // Adding holdings must be safe at the integer boundary and atomic on failure.
+    Catalog holdingsCatalog;
+    holdingsCatalog.emplace<Book>(
+        "H1", "Holdings Boundary", std::vector<std::string>{"A"},
+        "ISBN-H1", "Publisher", 2024, Money::of(1));
+    holdingsCatalog.addHoldings("H1", std::numeric_limits<int>::max());
+    ++g_checks;
+    assert(holdingsCatalog.holdings("H1") == std::numeric_limits<int>::max());
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        holdingsCatalog.addHoldings("H1", 1);
+    }));
+    ++g_checks;
+    assert(holdingsCatalog.holdings("H1") == std::numeric_limits<int>::max());
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        holdingsCatalog.addHoldings("H1", std::numeric_limits<int>::min());
+    }));
+    ++g_checks;
+    assert(holdingsCatalog.holdings("H1") == std::numeric_limits<int>::max());
+
+    // Budgets must not combine or subtract unlike currencies.
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        Budget badBudget(Money::of(100));
+        badBudget.setQuota(ResourceCategory::Book, {1, Money::of(100, 0, "USD")});
+    }));
+    Budget usdBudget(Money::of(100, 0, "USD"));
+    usdBudget.setQuota(ResourceCategory::Book, {5, Money::of(100, 0, "USD")});
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        usdBudget.commit(ResourceCategory::Book, 1, Money::of(10));
+    }));
+    ++g_checks;
+    assert(usdBudget.spent() == Money::of(0, 0, "USD"));
+
+    // Year-end rollover must keep the budget's currency rather than defaulting to INR.
+    usdBudget.commit(ResourceCategory::Book, 1, Money::of(25, 0, "USD"));
+    const Budget nextUsdYear = usdBudget.rollover(50);
+    ++g_checks;
+    assert(nextUsdYear.total() == Money::of(37, 50, "USD"));
+    ++g_checks;
+    assert(nextUsdYear.total().currency() == "USD");
+
+    // Reject hostile/malformed persistence metadata before allocating huge vectors.
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        std::istringstream bad(
+            "BOOK \"B\" \"Title\" \"Publisher\" 2024 0 "
+            "\"ISBN\" 1 Paperback 100001");
+        (void)Catalog::load(bad);
+    }));
+}
+
 int main() {
     testJournal();
     testMoney();
@@ -2861,6 +3012,7 @@ int main() {
     testCatalogueSearchAndPersistence();
     testLending();
     testMoneyCurrencies();
+    testInputHardening();
 
     std::cout << g_checks << "/" << g_checks
               << " checks passed (assert-based tests)\n";
