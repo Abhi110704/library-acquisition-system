@@ -1,215 +1,128 @@
-# BookManagement — a C++17 library for library acquisitions
+# BookManagement — OOPD Assignment 2
 
-A small, dependency-free C++ library for cataloguing library resources and
-buying them against a budget with per-category purchase quotas. It is written
-as a starting point for an assignment: the core is complete and tested, and
-the places intended for extension are marked `EXTENSION POINT` in the source.
+**Student:** Abhiyanshu Anand  
+**Roll number:** MT26009  
+**Language:** C++17
 
-## Building
+A dependency-free library-acquisition system that models print and electronic resources, pricing rules, budgets and quotas, order history, catalogue persistence, lending, and currency-safe money calculations.
 
-```sh
-cmake -S . -B build
-cmake --build build
-./build/bookmgmt_tests     # runs the tests
-./build/demo               # walkthrough of every feature
-```
+## Build and run
 
-Without CMake:
+Use a Debug build so tests always execute their assertions:
 
 ```sh
-g++ -std=c++17 -Wall -Wextra -Iinclude src/*.cpp examples/demo.cpp -o demo
-g++ -std=c++17 -Wall -Wextra -Iinclude src/*.cpp tests/test_main.cpp -o tests
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure --verbose
 ```
 
-## Layout
+The project also builds without CMake using GCC or Clang:
 
-```
-include/bookmgmt/
-  bookmgmt.h            includes everything below
-  Money.h               currency amounts (stored as whole paise/cents)
-  Resource.h            abstract base class + ResourceCategory
-  Book.h                print book
-  ElectronicResource.h  online resource licensed per user seat
-  Budget.h              overall budget + per-category Quota
-  Catalog.h             owns resources, tracks holdings, searching
-  Acquisition.h         purchase requests, orders, history, reports
-  Exceptions.h          exception classes
-src/                    implementations
-examples/demo.cpp       end-to-end example
-tests/test_main.cpp     tests using standard C++ assert, no framework
+```sh
+g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude src/*.cpp tests/test_main.cpp -o tests
+./tests
+g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude src/*.cpp examples/demo.cpp -o demo
+./demo
 ```
 
-## Design
+The test program prints the number of assertion checks passed. GitHub Actions builds the project in Debug mode and runs the same test target.
 
-### Class hierarchy
+## Implemented resource types
 
 ```
-Resource (abstract)
+Resource
 ├── Book
-└── ElectronicResource
+├── ElectronicResource
+│   ├── EBook
+│   └── AudioBook
+├── Journal
+└── Thesis
 ```
 
-Every `Resource` has an id, title, publisher, year and a unit price, and
-provides two virtual functions that subclasses override: `category()` and
-`costFor(quantity)`. "Quantity" means copies for print items and
-concurrent-user seats for electronic ones.
+- **Book:** authors, ISBN, edition and paperback/hardcover binding.
+- **ElectronicResource:** access URL, licence model, platform fee and concurrent-seat pricing.
+- **EBook:** authors, ISBN, PDF/EPUB/HTML format and DRM status; inherits electronic licensing and pricing.
+- **AudioBook:** narrator and positive duration in minutes; inherits electronic licensing and pricing.
+- **Journal:** ISSN, positive issues-per-year count and subscription length.
+- **Thesis:** university, degree and supervisor; the price defaults to zero.
 
-| Class | `unitPrice` means | `costFor(n)` |
-|---|---|---|
-| `Book` | price per copy | `unitPrice × n` |
-| `ElectronicResource` | price per seat | `platformFee + unitPrice × n` |
+## Assignment feature coverage
 
-`Resource::print()` writes the fields every resource has, then calls the
-virtual function `printDetails()`, which each subclass overrides to print its
-own fields.
+The repository implements the following Q1–Q16 features:
 
-### Money
+| Question | Implemented behavior |
+|---|---|
+| Q1–Q3 | Journal, EBook, AudioBook and Thesis resource types |
+| Q4 | 20% hardcover surcharge |
+| Q5 | 10% discount on print quantities of at least 10; electronic seats after seat 50 are half price |
+| Q6 | Configurable print/electronic tax rates; reports include pre-tax, tax and post-tax costs; budgets check post-tax cost |
+| Q7 | Per-category limit on distinct purchased titles |
+| Q8 | Cancellation of an approved order, including budget/quota refund, holdings reduction and a separate history entry |
+| Q9 | Independent department budgets |
+| Q10 | Configurable year-end carry-forward and warnings when usage is strictly above 80% |
+| Q11 | Optional all-or-nothing batch processing |
+| Q12 | Cheapest registered vendor offer is selected and stored in the purchase record |
+| Q13 | Author, ISBN/ISSN and inclusive year-range search; save/load recreates concrete resource types |
+| Q14 | Print borrowing/returns and electronic sessions constrained by holdings |
+| Q15 | Currency-aware fixed-point `Money`; mixed-currency operations are rejected |
+| Q16 | Standard C++ `assert` tests, with assertion checks kept enabled in test builds |
 
-`Money` stores a whole number of paise/cents (`int64_t`), so adding up costs
-never suffers floating-point rounding errors. Create values with
-`Money::of(125, 50)` (125.50) or `Money::fromMinor(12550)`.
+## Pricing rules
 
-### Quotas and budget
+All costs use `Money` in integer minor units, avoiding floating-point currency arithmetic.
 
-`Budget` holds a total spending limit plus an optional `Quota{maxUnits, maxSpend}`
-per `ResourceCategory`. A purchase is allowed only if it fits the category's
-unit quota, the category's spend quota, and the overall remaining budget, in
-that order. Categories without a quota are limited only by the overall budget.
+| Resource | Cost behavior |
+|---|---|
+| Paperback Book | Listed price × copies; 10% bulk discount at 10+ copies |
+| Hardcover Book | 20% surcharge, followed by the 10% print bulk discount when quantity is 10+ |
+| Journal | Annual subscription price × copies × subscription years; print bulk discount at 10+ copies |
+| ElectronicResource, EBook, AudioBook | Platform fee + full price for the first 50 seats + half price for each additional seat |
+| Thesis | Listed price × quantity; defaults to zero price |
 
-- `check(...)` returns the reason a purchase would fail (empty string = OK).
-- `commit(...)` records it, or throws `QuotaExceededError` /
-  `BudgetExceededError` and leaves the budget unchanged.
+Taxes are applied by `AcquisitionManager` after resource pricing. Quota and budget checks use the post-tax cost. Vendor offers use the same resource-specific pricing adjustments.
 
-### Acquisition
+## Input validation and error handling
 
-`AcquisitionManager` connects a `Catalog` and a `Budget`:
+The current code has explicit checks for:
 
-- `quote(id, n)` — price without buying.
-- `canPurchase(id, n, &reason)` — checks without buying.
-- `purchase(id, n)` — buys or throws; updates budget and holdings.
-- `processBatch(requests)` — processes each request in order, never throws
-  for a rejected request, and records every outcome (approved or not) in
-  `history()`.
-- `printReport(os)` — order history and total spend.
+- Empty or whitespace-only resource IDs and titles, and empty/whitespace ISBNs, ISSNs, access URLs, narrator and required thesis fields.
+- Non-positive publication years, journal issue counts, subscription years, audiobook duration, edition and purchase/lending quantities where applicable.
+- Negative resource, platform-fee, quota and vendor prices; unsupported enum values; malformed currency codes.
+- Currency mismatches in money arithmetic, budgets, vendor prices and platform fees.
+- 64-bit overflow in `Money` addition, subtraction, multiplication, percentage calculations and major/minor construction.
+- Negative catalogue holdings, holdings above the `int` limit, invalid catalogue record types, negative saved holdings and excessive saved author counts.
+- Repeated cancellation of the same order, attempts to cancel unsuccessful/non-purchase records, and purchases/batches that would overflow holdings or money calculations.
 
-### Ownership
+Error handling is intentionally different by operation:
 
-`Catalog` owns resources through `std::unique_ptr<Resource>`; copying a
-`Resource` is disabled so a derived object can't be accidentally sliced into
-a base one. Searches return `const Resource*` pointers that stay valid until
-the item is removed.
+- `quote` and `purchase` throw when the request is invalid or cannot be completed.
+- `canPurchase` returns `false` and can fill a reason string instead of committing anything.
+- Non-atomic `processBatch` records each request's success or rejection; rejected requests do not commit.
+- Atomic `processBatch(..., true)` preflights requests and rejects the entire batch if any request fails.
+- `Catalog::get` and `remove` throw `NotFoundError`; duplicate IDs throw `DuplicateIdError`; quota and overall-budget failures use `QuotaExceededError` and `BudgetExceededError`; checked arithmetic overflow uses `std::overflow_error`.
+- Catalogue loading throws on malformed or unsupported input. Current save files use the `CATALOG_V2 2` header and preserve currency codes; older unversioned files are read as INR records.
 
-## Input validation and edge cases
+The regression suite checks that failure paths do not change budget or holdings in the tested cases. It also explicitly tests the expected-exception helper against expected exceptions, different exception types and operations that throw nothing. See `tests/test_main.cpp` for the exact assertions.
 
-The implementation rejects empty or whitespace-only required fields, invalid
-resource metadata (including non-positive years, invalid enum values, and
-non-positive journal issue counts or audiobook durations), negative prices,
-invalid currency codes, and mismatched currency operations. `Money` arithmetic
-checks for 64-bit overflow and reports it with `std::overflow_error` rather
-than wrapping into an incorrect amount. Catalogue holdings are guarded against
-negative values and integer overflow.
+## Source layout
 
-The assert-based regression suite includes boundary and invalid-input cases
-for arithmetic overflow, `INT64_MIN` formatting, invalid currency codes,
-invalid resource metadata, holdings at `INT_MAX`, budget currency mismatches,
-vendor currency mismatches, and malformed persisted author counts. Catalogue
-files saved by the current version use a `CATALOG_V2 2` header and preserve
-currency codes; existing unversioned files are still read as INR catalogues.
-
-GitHub Actions builds the project in Debug mode and runs CTest so assertions
-remain enabled in CI. See the **Actions** tab for the build/test result.
-
-## Minimal usage
-
-```cpp
-#include "bookmgmt/bookmgmt.h"
-using namespace bookmgmt;
-
-Catalog catalog;
-catalog.emplace<Book>("B001", "Clean Code", std::vector<std::string>{"Robert C. Martin"},
-                      "978-0132350884", "Prentice Hall", 2008, Money::of(450));
-
-Budget budget(Money::of(10000));
-budget.setQuota(ResourceCategory::Book, {5, Money::of(2000)});
-
-AcquisitionManager acq(catalog, budget);
-acq.purchase("B001", 3);            // OK: 1350.00
-acq.canPurchase("B001", 3);         // false: unit quota (2 left)
+```
+include/bookmgmt/             Public headers
+src/                          Implementations
+examples/demo.cpp             End-to-end example
+tests/test_main.cpp           Assert-based regression suite
+ANSWERS.md                    Q1–Q16 implementation notes
+CMakeLists.txt                Library, demo, test target and CTest registration
+.github/workflows/cpp-tests.yml  Debug build/test workflow
 ```
 
-## Extension exercises
+The umbrella header is `bookmgmt/bookmgmt.h`; it includes the public resource, budget, acquisition, persistence and lending APIs.
 
-Difficulty: ★ easy, ★★ moderate, ★★★ challenging. For every exercise, add
-tests to `tests/test_main.cpp` and extend `examples/demo.cpp` to show the new
-feature. Exercises 1 and 2 should be done first; later exercises may use
-the classes they add.
+## Optional stretch features not currently implemented
 
-**Extending the class hierarchy**
+These appeared in the starter README's extra-exercise list, but they are **not included in the current Q1–Q16 implementation** and are not claimed as completed assignment features:
 
-1. ★★ **Journal.** Add a class `Journal`, derived from `Resource`, for a print
-   journal bought as a subscription.
-   - Extra fields: ISSN, issues per year, and subscription length in years
-     (default 1; must be at least 1).
-   - `unitPrice` is the annual subscription price for one copy.
-   - `costFor(copies)` = `unitPrice × copies × subscriptionYears`.
-   - Add `Journal` to `ResourceCategory`, `categoryName()` and
-     `kAllCategories`, so budgets can set a journal quota and reports list it.
-   - Override `printDetails()` to print the new fields.
+1. **Magazine:** a new type derived from `Journal` whose total also includes postage for each issue.
+2. **Priority-based batch processing:** add a priority to each purchase request and process higher-priority requests before lower-priority requests, with a defined tie-breaker.
 
-2. ★★ **EBook.** Add a class `EBook`, derived from `ElectronicResource`.
-   - Extra fields: authors, ISBN, file format (PDF, EPUB or HTML) and whether
-     it is DRM-protected.
-   - Pricing is inherited unchanged from `ElectronicResource`.
-   - It needs its own `ResourceCategory` value so e-books can have a quota
-     separate from other electronic resources.
-   - `printDetails()` should print the inherited fields (call the parent's
-     version) followed by the new ones.
-   - Question to answer in comments: an e-book is also a kind of book. What
-     code is now duplicated between `Book` and `EBook`, and how could you
-     avoid it?
-
-3. ★ Add an `AudioBook` (narrator, duration in minutes) and a `Thesis`
-   (university, degree, supervisor; usually free of cost).
-
-4. ★★ Add a `Magazine` derived from `Journal` whose cost also includes
-   postage for each issue.
-
-**Pricing**
-
-5. ★ Hardcover books cost 20% more than their listed unit price.
-6. ★★ Bulk discount: 10% off when buying 10 or more copies of a print item.
-   For electronic resources, seats beyond the 50th cost half price.
-7. ★★ Taxes: print and electronic items are taxed at different rates.
-   Reports should show both pre-tax and post-tax totals.
-
-**Quotas and budget**
-
-8. ★ Add a limit on the number of *different titles* bought per category.
-9. ★★ Support cancelling an approved order: refund the budget and reduce the
-   holdings. Keep the original record and add a cancellation record.
-10. ★★ Department budgets: each department (Computer Science, Physics, ...)
-    has its own budget and quotas; a purchase request names the department.
-11. ★★ Year-end rollover: carry a configurable percentage of unspent budget
-    into next year's budget.
-12. ★★ Warnings: print a warning when a category passes 80% of its quota.
-
-**Acquisition**
-
-13. ★ Add an option to make `processBatch` all-or-nothing: if any request
-    would be rejected, buy nothing.
-14. ★★ Requests carry a priority; process higher-priority requests first.
-15. ★★★ Vendors: the same title is sold by several vendors at different
-    prices; buy from the cheapest vendor.
-
-**Catalog**
-
-16. ★ Search by author, ISBN/ISSN, and by a range of years.
-17. ★★ Save the catalog to a text file and load it back, creating the
-    correct derived class for each line.
-18. ★★ Lending: patrons borrow and return print copies (limited by the number
-    of copies held), and use electronic seats (limited by seats licensed).
-
-**Money**
-
-19. ★★ Add a currency code to `Money`; adding amounts in different
-    currencies should throw an exception.
+Implement these only if they are required or you have time after preserving and testing the current assignment behavior. Any additional feature should include constructor/input validation, pricing/order boundary tests, persistence support if applicable, documentation, and a demo.
