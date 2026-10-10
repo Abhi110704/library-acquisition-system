@@ -1,6 +1,7 @@
 #include "bookmgmt/Budget.h"
 
 #include <iomanip>
+#include <limits>
 #include <ostream>
 #include <stdexcept>
 #include <vector>
@@ -40,6 +41,9 @@ void Budget::setQuota(ResourceCategory c, Quota q) {
         throw std::invalid_argument(
             "quota limits must not be negative"
         );
+    }
+    if (q.maxSpend.currency() != total_.currency()) {
+        throw std::invalid_argument("quota currency must match budget currency");
     }
 
     quotas_[c] = q;
@@ -118,8 +122,19 @@ Budget::Failure Budget::evaluate(
         return Failure::BadInput;
     }
 
+    if (cost.currency() != total_.currency()) {
+        why = "purchase cost currency must match budget currency";
+        return Failure::BadInput;
+    }
+
     if (cost.isNegative()) {
         why = "cost must not be negative";
+        return Failure::BadInput;
+    }
+
+    const int currentUnits = usageFor(c).units;
+    if (units > std::numeric_limits<int>::max() - currentUnits) {
+        why = "category unit usage would overflow";
         return Failure::BadInput;
     }
 
@@ -324,6 +339,9 @@ void Budget::refund(
             "refund quantity must be positive"
         );
     }
+    if (cost.currency() != total_.currency()) {
+        throw std::invalid_argument("refund currency must match budget currency");
+    }
 
     if (cost.isNegative()) {
         throw std::invalid_argument(
@@ -376,39 +394,7 @@ void Budget::refund(
     spent_ -= cost;
 }
 
-namespace {
 
-Money carryForwardAmount(const Money& amount, int percent) {
-    // Money currently stores whole minor units.  Use the existing textual
-    // representation to obtain the minor-unit value without changing the
-    // public Money interface.
-    const std::string text = amount.toString();
-    const auto dot = text.find('.');
-
-    long long minor = 0;
-
-    if (dot == std::string::npos) {
-        minor = std::stoll(text) * 100;
-    } else {
-        const long long whole = std::stoll(text.substr(0, dot));
-        std::string fractional = text.substr(dot + 1);
-
-        if (fractional.size() == 1) {
-            fractional += '0';
-        } else if (fractional.size() > 2) {
-            fractional.resize(2);
-        }
-
-        const long long cents =
-            fractional.empty() ? 0 : std::stoll(fractional);
-
-        minor = whole * 100 + cents;
-    }
-
-    return Money::fromMinor((minor * percent) / 100);
-}
-
-}  // namespace
 
 Budget Budget::rollover(int carryForwardPercent) const {
     if (carryForwardPercent < 0 || carryForwardPercent > 100) {
@@ -417,7 +403,7 @@ Budget Budget::rollover(int carryForwardPercent) const {
         );
     }
 
-    Budget nextYear(carryForwardAmount(remaining(), carryForwardPercent));
+    Budget nextYear(remaining().percentOf(carryForwardPercent));
 
     // Quotas belong to the budget plan, while usage belongs to the current
     // year.  Carry the quota definitions forward but start next year empty.
@@ -441,9 +427,8 @@ std::vector<ResourceCategory> Budget::categoriesPast80Percent() const {
             maxUnits > 0 && usedUnits * 100 > maxUnits * 80;
 
         const bool spendThresholdReached =
-            quota.maxSpend == Money::of(0)
-                ? false
-                : (usage.spent * 100 > quota.maxSpend * 80);
+            !quota.maxSpend.isZero() &&
+            usage.spent > quota.maxSpend.percentOf(80);
 
         if (unitThresholdReached || spendThresholdReached) {
             result.push_back(category);
