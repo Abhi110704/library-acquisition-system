@@ -197,7 +197,7 @@ Money AcquisitionManager::taxFor(const Resource& resource, Money preTaxCost) con
         : taxRates_.printPercent;
 
     if (percent == 0) {
-        return Money::of(0);
+        return Money::fromMinor(0, preTaxCost.currency());
     }
 
     return preTaxCost.percentOf(percent);
