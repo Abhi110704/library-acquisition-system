@@ -60,9 +60,30 @@ void AcquisitionManager::addVendor(
         );
     }
 
-    auto& offers = vendorOffers_[vendorKey(resourceIdOrTitle)];
+    const std::string key = vendorKey(resourceIdOrTitle);
+    const std::string& currency = price.currency();
+
+    // When the key identifies a catalogue resource or title, vendor prices
+    // must use the same currency as the library's listed unit prices.
+    if (const Resource* resource = catalog_.find(resourceIdOrTitle)) {
+        if (resource->unitPrice().currency() != currency) {
+            throw std::invalid_argument("vendor price currency must match resource currency");
+        }
+    } else {
+        for (const Resource* resource : catalog_.all()) {
+            if (resource->title() == key &&
+                resource->unitPrice().currency() != currency) {
+                throw std::invalid_argument("vendor price currency must match resource currency");
+            }
+        }
+    }
+
+    auto& offers = vendorOffers_[key];
 
     for (auto& offer : offers) {
+        if (offer.price.currency() != currency) {
+            throw std::invalid_argument("all vendor offers for a title must use the same currency");
+        }
         if (offer.vendor == vendor) {
             offer.price = price;
             return;
@@ -132,7 +153,8 @@ Money AcquisitionManager::costForVendorPrice(
         const auto* electronic =
             dynamic_cast<const ElectronicResource*>(&resource);
         const Money platformFee =
-            electronic ? electronic->platformFee() : Money::of(0);
+            electronic ? electronic->platformFee()
+                        : Money::fromMinor(0, pricePerUnit.currency());
 
         const int fullPriceSeats = quantity < 50 ? quantity : 50;
         const int discountedSeats = quantity > 50 ? quantity - 50 : 0;
