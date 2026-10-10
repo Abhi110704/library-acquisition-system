@@ -25,4 +25,4 @@ jobs:
         run: cmake --build build --parallel 2
 
       - name: Run regression tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --verbose
