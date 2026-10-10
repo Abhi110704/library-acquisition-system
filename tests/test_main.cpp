@@ -1,4 +1,8 @@
 // Minimal self-contained test runner (no external framework needed).
+// Keep standard assert expressions active even when the build defines NDEBUG.
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 
 #include <cassert>
 #include <cstdio>
@@ -2856,6 +2860,23 @@ static void testMoneyCurrencies() {
 }
 
 
+static void testExpectationHandling() {
+    // The exception helper succeeds only when the requested exception type
+    // is thrown. A different exception type or no exception must return false.
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        throw std::invalid_argument("expected exception");
+    }));
+    ++g_checks;
+    assert(!throwsExpected<std::invalid_argument>([]() {
+        throw std::runtime_error("different exception type");
+    }));
+    ++g_checks;
+    assert(!throwsExpected<std::invalid_argument>([]() {
+        // Deliberately does not throw.
+    }));
+}
+
 static void testInputHardening() {
     using Limits = std::numeric_limits<std::int64_t>;
     const auto maxMinor = Limits::max();
@@ -3178,6 +3199,7 @@ int main() {
     testCatalogueSearchAndPersistence();
     testLending();
     testMoneyCurrencies();
+    testExpectationHandling();
     testInputHardening();
     testAcquisitionInputSafety();
 
