@@ -3098,6 +3098,36 @@ static void testInputHardening() {
             "\"ISBN\" 1 Paperback 100001");
         (void)Catalog::load(bad);
     }));
+
+    // Persistence expectation handling: unsupported versions, unknown type
+    // tags, negative holdings, and truncated records must throw explicitly.
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        std::istringstream badVersion("CATALOG_V2 99");
+        (void)Catalog::load(badVersion);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        std::istringstream unknown(
+            "NOT_A_RESOURCE \"B\" \"Title\" \"Publisher\" 2024 0");
+        (void)Catalog::load(unknown);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        std::istringstream negativeHoldings(
+            "BOOK \"NEG\" \"Title\" \"Publisher\" 2024 100 "
+            "\"ISBN\" 1 Paperback 1 \"Author\" -1");
+        (void)Catalog::load(negativeHoldings);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        std::istringstream truncated("BOOK \"B\" \"Title\"");
+        (void)Catalog::load(truncated);
+    }));
+    std::istringstream emptyCatalogInput("");
+    Catalog emptyCatalog = Catalog::load(emptyCatalogInput);
+    ++g_checks;
+    assert(emptyCatalog.empty());
 }
 
 
@@ -3173,6 +3203,18 @@ static void testAcquisitionInputSafety() {
     assert(throwsExpected<std::overflow_error>([&]() {
         (void)priceAcq.purchase("BIG-PRICE", 3);
     }));
+    ++g_checks;
+    assert(priceBudget.spent() == Money::fromMinor(0));
+    ++g_checks;
+    assert(priceCatalog.holdings("BIG-PRICE") == 0);
+
+    // The all-or-nothing path must handle a pricing overflow as a normal
+    // rejection, produce a record, and leave all real state untouched.
+    const auto atomicOverflow = priceAcq.processBatch({{"BIG-PRICE", 3}}, true);
+    ++g_checks;
+    assert(atomicOverflow.size() == 1 && !atomicOverflow[0].approved);
+    ++g_checks;
+    assert(atomicOverflow[0].reason.find("overflow") != std::string::npos);
     ++g_checks;
     assert(priceBudget.spent() == Money::fromMinor(0));
     ++g_checks;
