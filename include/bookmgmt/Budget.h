@@ -27,6 +27,10 @@ struct Quota {
 };
 
 struct Usage {
+    Usage() = default;
+    explicit Usage(const std::string& currency)
+        : spent(Money::fromMinor(0, currency)) {}
+
     int units = 0;
     Money spent;
 
