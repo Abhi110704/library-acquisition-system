@@ -13,3 +13,4 @@
 #include "bookmgmt/MT26009_EBook.h"
 #include "bookmgmt/MT26009_AudioBook.h"
 #include "bookmgmt/MT26009_Thesis.h"
+#include "bookmgmt/MT26009_Lending.h"
