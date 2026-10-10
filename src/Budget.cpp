@@ -25,7 +25,7 @@ const ResourceCategory kAllCategories[] = {
 }  // namespace
 
 Budget::Budget(Money total)
-    : total_(total) {
+    : total_(total), spent_(Money::fromMinor(0, total.currency())) {
 
     if (total_.isNegative()) {
         throw std::invalid_argument(
@@ -67,7 +67,7 @@ Usage Budget::usageFor(ResourceCategory c) const {
     auto it = usage_.find(c);
 
     if (it == usage_.end()) {
-        return Usage{};
+        return Usage(total_.currency());
     }
 
     return it->second;
@@ -277,7 +277,7 @@ void Budget::commit(
             throw BudgetExceededError(why);
     }
 
-    Usage& u = usage_[c];
+    Usage& u = usage_.try_emplace(c, total_.currency()).first->second;
 
     u.units += units;
     u.spent += cost;
@@ -313,7 +313,7 @@ void Budget::commit(
             throw BudgetExceededError(why);
     }
 
-    Usage& u = usage_[c];
+    Usage& u = usage_.try_emplace(c, total_.currency()).first->second;
 
     u.units += units;
     u.spent += cost;
@@ -349,7 +349,11 @@ void Budget::refund(
         );
     }
 
-    Usage& u = usage_[c];
+    const auto usageIt = usage_.find(c);
+    if (usageIt == usage_.end()) {
+        throw std::invalid_argument("cannot refund a category with no committed usage");
+    }
+    Usage& u = usageIt->second;
 
     if (units > u.units) {
         throw std::invalid_argument(
