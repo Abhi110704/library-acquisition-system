@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <cstdint>
 #include <iomanip>
 #include <istream>
+#include <limits>
 #include <memory>
 #include <ostream>
 #include <stdexcept>
@@ -56,8 +58,8 @@ EBookFormat ebookFormatFromString(const std::string& value) {
     throw std::invalid_argument("invalid e-book format in catalog file: " + value);
 }
 
-Money moneyFromMinor(std::int64_t minor) {
-    return Money::fromMinor(minor);
+Money moneyFromMinor(std::int64_t minor, const std::string& currency = "INR") {
+    return Money::fromMinor(minor, currency);
 }
 
 void writeAuthors(std::ostream& os, const std::vector<std::string>& authors) {
@@ -70,8 +72,8 @@ void writeAuthors(std::ostream& os, const std::vector<std::string>& authors) {
 
 std::vector<std::string> readAuthors(std::istream& is) {
     std::size_t count = 0;
-    if (!(is >> count)) {
-        throw std::invalid_argument("invalid author count in catalog file");
+    if (!(is >> count) || count > 100000) {
+        throw std::invalid_argument("invalid or excessive author count in catalog file");
     }
 
     std::vector<std::string> authors;
@@ -101,7 +103,8 @@ void writeBase(std::ostream& os, const Resource& r) {
     writeString(os, r.title());
     os << ' ';
     writeString(os, r.publisher());
-    os << ' ' << r.year() << ' ' << r.unitPrice().minorUnits();
+    os << ' ' << r.year() << ' ' << r.unitPrice().minorUnits() << ' ';
+    writeString(os, r.unitPrice().currency());
 }
 
 void writeResourceLine(std::ostream& os, const Resource& r, int holdings) {
@@ -130,8 +133,9 @@ void writeResourceLine(std::ostream& os, const Resource& r, int holdings) {
         os << ' ' << (p->drmProtected() ? 1 : 0)
            << ' ';
         writeString(os, licenseName(p->license()));
-        os << ' ' << p->platformFee().minorUnits()
-           << ' ';
+        os << ' ' << p->platformFee().minorUnits() << ' ';
+        writeString(os, p->platformFee().currency());
+        os << ' ';
         writeAuthors(os, p->authors());
         os << ' ' << holdings << '\n';
         return;
@@ -158,8 +162,9 @@ void writeResourceLine(std::ostream& os, const Resource& r, int holdings) {
         writeString(os, p->accessUrl());
         os << ' ';
         writeString(os, licenseName(p->license()));
-        os << ' ' << p->platformFee().minorUnits()
-           << ' ' << holdings << '\n';
+        os << ' ' << p->platformFee().minorUnits() << ' ';
+        writeString(os, p->platformFee().currency());
+        os << ' ' << holdings << '\n';
         return;
     }
 
@@ -183,8 +188,9 @@ void writeResourceLine(std::ostream& os, const Resource& r, int holdings) {
         writeString(os, p->accessUrl());
         os << ' ';
         writeString(os, licenseName(p->license()));
-        os << ' ' << p->platformFee().minorUnits()
-           << ' ' << holdings << '\n';
+        os << ' ' << p->platformFee().minorUnits() << ' ';
+        writeString(os, p->platformFee().currency());
+        os << ' ' << holdings << '\n';
         return;
     }
 
@@ -238,9 +244,15 @@ int Catalog::holdings(const std::string& id) const {
 void Catalog::addHoldings(const std::string& id, int units) {
     auto it = items_.find(id);
     if (it == items_.end()) throw NotFoundError(id);
-    if (it->second.holdings + units < 0)
+    const std::int64_t updated =
+        static_cast<std::int64_t>(it->second.holdings) + static_cast<std::int64_t>(units);
+    if (updated < 0) {
         throw std::invalid_argument("holdings cannot become negative");
-    it->second.holdings += units;
+    }
+    if (updated > std::numeric_limits<int>::max()) {
+        throw std::overflow_error("catalogue holdings exceed the supported integer range");
+    }
+    it->second.holdings = static_cast<int>(updated);
 }
 
 std::vector<const Resource*> Catalog::where(
@@ -330,6 +342,7 @@ std::vector<const Resource*> Catalog::searchByYearRange(
 
 void Catalog::save(std::ostream& os) const {
     if (!os) throw std::invalid_argument("cannot save catalog to a bad stream");
+    os << "CATALOG_V2 2\n";
     for (const auto& [id, entry] : items_) {
         writeResourceLine(os, *entry.resource, entry.holdings);
     }
@@ -347,8 +360,23 @@ Catalog Catalog::load(std::istream& is) {
 
     Catalog catalog;
     std::string type;
+    bool currencyAware = false;
 
-    while (is >> type) {
+    if (!(is >> type)) {
+        return catalog;
+    }
+    if (type == "CATALOG_V2") {
+        int version = 0;
+        if (!(is >> version) || version != 2) {
+            throw std::invalid_argument("unsupported catalogue file version");
+        }
+        currencyAware = true;
+        if (!(is >> type)) {
+            return catalog;
+        }
+    }
+
+    do {
         std::string id;
         std::string title;
         std::string publisher;
@@ -362,8 +390,12 @@ Catalog Catalog::load(std::istream& is) {
             !(is >> year >> minorPrice)) {
             throw std::invalid_argument("malformed catalog record");
         }
+        std::string priceCurrency = "INR";
+        if (currencyAware && !readString(is, priceCurrency)) {
+            throw std::invalid_argument("malformed catalogue price currency");
+        }
 
-        const Money price = moneyFromMinor(minorPrice);
+        const Money price = moneyFromMinor(minorPrice, priceCurrency);
         std::unique_ptr<Resource> resource;
 
         if (type == "BOOK") {
@@ -396,6 +428,10 @@ Catalog Catalog::load(std::istream& is) {
             if (!readString(is, licenseText) || !(is >> platformMinor)) {
                 throw std::invalid_argument("malformed EBOOK pricing fields");
             }
+            std::string platformCurrency = priceCurrency;
+            if (currencyAware && !readString(is, platformCurrency)) {
+                throw std::invalid_argument("malformed EBOOK platform-fee currency");
+            }
             auto authors = readAuthors(is);
             if (!(is >> holdings)) {
                 throw std::invalid_argument("malformed EBOOK holdings");
@@ -403,7 +439,7 @@ Catalog Catalog::load(std::istream& is) {
             resource = std::make_unique<EBook>(
                 id, title, std::move(authors), isbn, publisher, year, price,
                 accessUrl, ebookFormatFromString(formatText), drm,
-                licenseFromString(licenseText), moneyFromMinor(platformMinor));
+                licenseFromString(licenseText), moneyFromMinor(platformMinor, platformCurrency));
         } else if (type == "JOURNAL") {
             std::string issn;
             int issues = 0;
@@ -421,12 +457,19 @@ Catalog Catalog::load(std::istream& is) {
             std::int64_t platformMinor = 0;
             if (!readString(is, narrator) || !(is >> duration) ||
                 !readString(is, accessUrl) || !readString(is, licenseText) ||
-                !(is >> platformMinor >> holdings)) {
+                !(is >> platformMinor)) {
                 throw std::invalid_argument("malformed AUDIOBOOK record");
+            }
+            std::string platformCurrency = priceCurrency;
+            if (currencyAware && !readString(is, platformCurrency)) {
+                throw std::invalid_argument("malformed AUDIOBOOK platform-fee currency");
+            }
+            if (!(is >> holdings)) {
+                throw std::invalid_argument("malformed AUDIOBOOK holdings");
             }
             resource = std::make_unique<AudioBook>(
                 id, title, narrator, duration, publisher, year, price,
-                accessUrl, licenseFromString(licenseText), moneyFromMinor(platformMinor));
+                accessUrl, licenseFromString(licenseText), moneyFromMinor(platformMinor, platformCurrency));
         } else if (type == "THESIS") {
             std::string university;
             std::string degree;
@@ -445,12 +488,19 @@ Catalog Catalog::load(std::istream& is) {
             std::int64_t platformMinor = 0;
             if (!readString(is, accessUrl) ||
                 !readString(is, licenseText) ||
-                !(is >> platformMinor >> holdings)) {
+                !(is >> platformMinor)) {
                 throw std::invalid_argument("malformed ELECTRONICRESOURCE record");
+            }
+            std::string platformCurrency = priceCurrency;
+            if (currencyAware && !readString(is, platformCurrency)) {
+                throw std::invalid_argument("malformed ELECTRONICRESOURCE platform-fee currency");
+            }
+            if (!(is >> holdings)) {
+                throw std::invalid_argument("malformed ELECTRONICRESOURCE holdings");
             }
             resource = std::make_unique<ElectronicResource>(
                 id, title, publisher, year, price, accessUrl,
-                licenseFromString(licenseText), moneyFromMinor(platformMinor));
+                licenseFromString(licenseText), moneyFromMinor(platformMinor, platformCurrency));
         } else {
             throw std::invalid_argument("unknown resource type in catalog file: " + type);
         }
@@ -461,7 +511,7 @@ Catalog Catalog::load(std::istream& is) {
 
         Resource& added = catalog.add(std::move(resource));
         catalog.addHoldings(added.id(), holdings);
-    }
+    } while (is >> type);
 
     if (!is.eof() && is.fail()) {
         throw std::invalid_argument("failed while reading catalog");

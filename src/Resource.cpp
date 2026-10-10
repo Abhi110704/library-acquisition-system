@@ -1,10 +1,22 @@
 #include "bookmgmt/Resource.h"
 
+#include <cctype>
 #include <ostream>
 #include <sstream>
 #include <stdexcept>
 
 namespace bookmgmt {
+
+namespace {
+
+bool isBlank(const std::string& value) {
+    for (unsigned char ch : value) {
+        if (!std::isspace(ch)) return false;
+    }
+    return true;
+}
+
+}  // namespace
 
 const char* categoryName(ResourceCategory c) {
     switch (c) {
@@ -25,12 +37,16 @@ Resource::Resource(std::string id, std::string title, std::string publisher,
       publisher_(std::move(publisher)),
       year_(year),
       unitPrice_(unitPrice) {
-    if (id_.empty()) throw std::invalid_argument("resource id must not be empty");
-    if (title_.empty()) throw std::invalid_argument("resource title must not be empty");
+    if (isBlank(id_)) throw std::invalid_argument("resource id must not be empty or whitespace");
+    if (isBlank(title_)) throw std::invalid_argument("resource title must not be empty or whitespace");
+    if (year_ <= 0) throw std::invalid_argument("publication year must be positive");
     if (unitPrice_.isNegative()) throw std::invalid_argument("price must not be negative");
 }
 
 void Resource::setUnitPrice(Money price) {
+    if (price.currency() != unitPrice_.currency()) {
+        throw std::invalid_argument("price currency must match the resource currency");
+    }
     if (price.isNegative()) throw std::invalid_argument("price must not be negative");
     unitPrice_ = price;
 }

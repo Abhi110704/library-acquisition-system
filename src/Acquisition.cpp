@@ -1,6 +1,9 @@
 #include "bookmgmt/Acquisition.h"
 
+#include <cctype>
+#include <cstdint>
 #include <iomanip>
+#include <limits>
 #include <ostream>
 #include <stdexcept>
 #include <utility>
@@ -11,6 +14,17 @@
 #include "bookmgmt/MT26009_Journal.h"
 
 namespace bookmgmt {
+
+namespace {
+
+bool isBlank(const std::string& value) {
+    for (unsigned char ch : value) {
+        if (!std::isspace(ch)) return false;
+    }
+    return true;
+}
+
+}  // namespace
 
 AcquisitionManager::AcquisitionManager(Catalog& catalog, Budget& budget)
     : catalog_(catalog), budget_(budget) {}
@@ -30,13 +44,13 @@ void AcquisitionManager::addVendor(
     const std::string& vendor,
     Money price) {
 
-    if (resourceIdOrTitle.empty()) {
+    if (isBlank(resourceIdOrTitle)) {
         throw std::invalid_argument(
             "resource id or title must not be empty"
         );
     }
 
-    if (vendor.empty()) {
+    if (isBlank(vendor)) {
         throw std::invalid_argument(
             "vendor name must not be empty"
         );
@@ -48,9 +62,30 @@ void AcquisitionManager::addVendor(
         );
     }
 
-    auto& offers = vendorOffers_[vendorKey(resourceIdOrTitle)];
+    const std::string key = vendorKey(resourceIdOrTitle);
+    const std::string& currency = price.currency();
+
+    // When the key identifies a catalogue resource or title, vendor prices
+    // must use the same currency as the library's listed unit prices.
+    if (const Resource* resource = catalog_.find(resourceIdOrTitle)) {
+        if (resource->unitPrice().currency() != currency) {
+            throw std::invalid_argument("vendor price currency must match resource currency");
+        }
+    } else {
+        for (const Resource* resource : catalog_.all()) {
+            if (resource->title() == key &&
+                resource->unitPrice().currency() != currency) {
+                throw std::invalid_argument("vendor price currency must match resource currency");
+            }
+        }
+    }
+
+    auto& offers = vendorOffers_[key];
 
     for (auto& offer : offers) {
+        if (offer.price.currency() != currency) {
+            throw std::invalid_argument("all vendor offers for a title must use the same currency");
+        }
         if (offer.vendor == vendor) {
             offer.price = price;
             return;
@@ -120,16 +155,15 @@ Money AcquisitionManager::costForVendorPrice(
         const auto* electronic =
             dynamic_cast<const ElectronicResource*>(&resource);
         const Money platformFee =
-            electronic ? electronic->platformFee() : Money::of(0);
+            electronic ? electronic->platformFee()
+                        : Money::fromMinor(0, pricePerUnit.currency());
 
         const int fullPriceSeats = quantity < 50 ? quantity : 50;
         const int discountedSeats = quantity > 50 ? quantity - 50 : 0;
 
         Money total = platformFee + pricePerUnit * fullPriceSeats;
         if (discountedSeats > 0) {
-            total += Money::fromMinor(
-                (pricePerUnit.minorUnits() * discountedSeats) / 2
-            );
+            total += (pricePerUnit * discountedSeats).percentOf(50);
         }
         return total;
     }
@@ -139,9 +173,7 @@ Money AcquisitionManager::costForVendorPrice(
     if (resource.category() == ResourceCategory::Book) {
         const auto* book = dynamic_cast<const Book*>(&resource);
         if (book && book->binding() == Binding::Hardcover) {
-            total = Money::fromMinor(
-                (total.minorUnits() * 120) / 100
-            );
+            total += total.percentOf(20);
         }
     } else if (resource.category() == ResourceCategory::Journal) {
         const auto* journal = dynamic_cast<const Journal*>(&resource);
@@ -152,9 +184,7 @@ Money AcquisitionManager::costForVendorPrice(
 
     // Q5: print items receive 10% off for 10 or more copies.
     if (quantity >= 10) {
-        total = Money::fromMinor(
-            (total.minorUnits() * 90) / 100
-        );
+        total = total.percentOf(90);
     }
 
     return total;
@@ -191,12 +221,10 @@ Money AcquisitionManager::taxFor(const Resource& resource, Money preTaxCost) con
         : taxRates_.printPercent;
 
     if (percent == 0) {
-        return Money::of(0);
+        return Money::fromMinor(0, preTaxCost.currency());
     }
 
-    return Money::fromMinor(
-        (preTaxCost.minorUnits() * percent) / 100
-    );
+    return preTaxCost.percentOf(percent);
 }
 
 void AcquisitionManager::setTaxRates(TaxRates rates) {
@@ -243,9 +271,9 @@ void AcquisitionManager::setDepartmentBudget(
     const std::string& department,
     Budget budget) {
 
-    if (department.empty()) {
+    if (isBlank(department)) {
         throw std::invalid_argument(
-            "department name must not be empty"
+            "department name must not be empty or whitespace"
         );
     }
 
@@ -258,9 +286,9 @@ void AcquisitionManager::setDepartmentBudget(
 Budget& AcquisitionManager::departmentBudget(
     const std::string& department) {
 
-    if (department.empty()) {
+    if (isBlank(department)) {
         throw std::invalid_argument(
-            "department name must not be empty"
+            "department name must not be empty or whitespace"
         );
     }
 
@@ -270,9 +298,9 @@ Budget& AcquisitionManager::departmentBudget(
 const Budget& AcquisitionManager::departmentBudget(
     const std::string& department) const {
 
-    if (department.empty()) {
+    if (isBlank(department)) {
         throw std::invalid_argument(
-            "department name must not be empty"
+            "department name must not be empty or whitespace"
         );
 
     }
@@ -300,18 +328,19 @@ bool AcquisitionManager::canPurchase(
         if (quantity <= 0) {
             why = "quantity must be positive";
         } else {
-            const Money preTaxCost = selectedCost(*r, quantity);
-            const Money tax = taxFor(*r, preTaxCost);
-            const Money cost = preTaxCost + tax;
-
             try {
-                why = budgetFor(department).check(
-                    r->category(),
-                    quantity,
-                    cost,
-                    r->title()
-                );
-            } catch (const std::invalid_argument& e) {
+                const int currentHoldings = catalog_.holdings(id);
+                if (quantity > std::numeric_limits<int>::max() - currentHoldings) {
+                    why = "catalogue holdings would overflow";
+                } else {
+                    const Money preTaxCost = selectedCost(*r, quantity);
+                    const Money tax = taxFor(*r, preTaxCost);
+                    const Money cost = preTaxCost + tax;
+                    why = budgetFor(department).check(
+                        r->category(), quantity, cost, r->title()
+                    );
+                }
+            } catch (const std::exception& e) {
                 why = e.what();
             }
         }
@@ -377,8 +406,13 @@ const PurchaseRecord& AcquisitionManager::purchase(
     const Money preTaxCost = selectedCost(r, quantity, &vendor);
     const Money tax = taxFor(r, preTaxCost);
     const Money cost = preTaxCost + tax;
+    const int currentHoldings = catalog_.holdings(id);
+    if (quantity > std::numeric_limits<int>::max() - currentHoldings) {
+        throw std::overflow_error("catalogue holdings would overflow");
+    }
 
-    budgetFor(department).commit(
+    Budget& targetBudget = budgetFor(department);
+    targetBudget.commit(
         r.category(),
         quantity,
         cost,
@@ -424,6 +458,11 @@ const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
             "only an approved purchase can be cancelled"
         );
     }
+    for (const auto& order : history_) {
+        if (order.isCancellation && order.relatedOrderNo == orderNo) {
+            throw std::invalid_argument("order has already been cancelled");
+        }
+    }
 
     // Copy all values before appending a new history record because push_back
     // may reallocate history_ and invalidate references into the vector.
@@ -437,8 +476,14 @@ const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
     const std::string department = target->department;
 
     const Resource& resource = catalog_.get(resourceId);
+    if (catalog_.holdings(resourceId) < quantity) {
+        throw std::invalid_argument(
+            "cannot cancel order: catalogue holdings are below the original quantity"
+        );
+    }
+    Budget& targetBudget = budgetFor(department);
 
-    budgetFor(department).refund(
+    targetBudget.refund(
         category,
         quantity,
         cost,
@@ -482,18 +527,19 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
             } else if (req.quantity <= 0) {
                 why = "quantity must be positive";
             } else {
-                preTaxCost = selectedCost(*r, req.quantity);
-                tax = taxFor(*r, preTaxCost);
-                cost = preTaxCost + tax;
-
                 try {
-                    why = budgetFor(req.department).check(
-                        r->category(),
-                        req.quantity,
-                        cost,
-                        r->title()
-                    );
-                } catch (const std::invalid_argument& e) {
+                    const int currentHoldings = catalog_.holdings(req.resourceId);
+                    if (req.quantity > std::numeric_limits<int>::max() - currentHoldings) {
+                        why = "catalogue holdings would overflow";
+                    } else {
+                        preTaxCost = selectedCost(*r, req.quantity);
+                        tax = taxFor(*r, preTaxCost);
+                        cost = preTaxCost + tax;
+                        why = budgetFor(req.department).check(
+                            r->category(), req.quantity, cost, r->title()
+                        );
+                    }
+                } catch (const std::exception& e) {
                     why = e.what();
                 }
             }
@@ -543,9 +589,13 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
                 Money cost;
 
                 if (r && rejected.quantity > 0) {
-                    preTaxCost = r->costFor(rejected.quantity);
-                    tax = taxFor(*r, preTaxCost);
-                    cost = preTaxCost + tax;
+                    try {
+                        preTaxCost = selectedCost(*r, rejected.quantity);
+                        tax = taxFor(*r, preTaxCost);
+                        cost = preTaxCost + tax;
+                    } catch (const std::exception&) {
+                        // The batch is rejected below even if a diagnostic quote overflows.
+                    }
                 }
 
                 std::string why;
@@ -589,6 +639,7 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
 
     std::size_t failureIndex = reqs.size();
     std::string failureReason;
+    std::map<std::string, std::int64_t> projectedHoldings;
 
     for (std::size_t i = 0; i < reqs.size(); ++i) {
         const auto& req = reqs[i];
@@ -606,9 +657,30 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
             break;
         }
 
-        const Money preTaxCost = selectedCost(*r, req.quantity);
-        const Money tax = taxFor(*r, preTaxCost);
-        const Money cost = preTaxCost + tax;
+        std::int64_t currentHoldings = catalog_.holdings(req.resourceId);
+        const auto projected = projectedHoldings.find(req.resourceId);
+        if (projected != projectedHoldings.end()) {
+            currentHoldings = projected->second;
+        }
+        if (req.quantity > std::numeric_limits<int>::max() - currentHoldings) {
+            failureIndex = i;
+            failureReason = "catalogue holdings would overflow";
+            break;
+        }
+        projectedHoldings[req.resourceId] = currentHoldings + req.quantity;
+
+        Money preTaxCost = Money::fromMinor(0, r->unitPrice().currency());
+        Money tax = Money::fromMinor(0, r->unitPrice().currency());
+        Money cost = Money::fromMinor(0, r->unitPrice().currency());
+        try {
+            preTaxCost = selectedCost(*r, req.quantity);
+            tax = taxFor(*r, preTaxCost);
+            cost = preTaxCost + tax;
+        } catch (const std::exception& e) {
+            failureIndex = i;
+            failureReason = e.what();
+            break;
+        }
 
         Budget* simulatedBudget = &simulatedDefault;
 
@@ -657,9 +729,13 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
             Money cost;
 
             if (r && req.quantity > 0) {
-                preTaxCost = selectedCost(*r, req.quantity);
-                tax = taxFor(*r, preTaxCost);
-                cost = preTaxCost + tax;
+                try {
+                    preTaxCost = selectedCost(*r, req.quantity);
+                    tax = taxFor(*r, preTaxCost);
+                    cost = preTaxCost + tax;
+                } catch (const std::exception&) {
+                    // A diagnostic quote should never prevent rejection records.
+                }
             }
 
             std::string why;
