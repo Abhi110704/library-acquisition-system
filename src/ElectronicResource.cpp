@@ -1,9 +1,26 @@
 #include "bookmgmt/ElectronicResource.h"
 
+#include <cctype>
 #include <ostream>
 #include <stdexcept>
 
 namespace bookmgmt {
+
+namespace {
+
+bool isBlank(const std::string& value) {
+    for (unsigned char ch : value) {
+        if (!std::isspace(ch)) return false;
+    }
+    return true;
+}
+
+bool validLicense(LicenseModel license) {
+    return license == LicenseModel::Perpetual ||
+           license == LicenseModel::AnnualSubscription;
+}
+
+}  // namespace
 
 const char* licenseName(LicenseModel m) {
     switch (m) {
@@ -34,6 +51,15 @@ ElectronicResource::ElectronicResource(
       accessUrl_(std::move(accessUrl)),
       license_(license),
       platformFee_(platformFee) {
+    if (isBlank(accessUrl_)) {
+        throw std::invalid_argument("access URL must not be empty or whitespace");
+    }
+    if (!validLicense(license_)) {
+        throw std::invalid_argument("invalid electronic license model");
+    }
+    if (platformFee_.currency() != unitPrice().currency()) {
+        throw std::invalid_argument("platform fee currency must match the resource price currency");
+    }
     if (platformFee_.isNegative()) {
         throw std::invalid_argument(
             "platform fee must not be negative"
@@ -56,10 +82,8 @@ Money ElectronicResource::costFor(int seats) const {
     if (seats > 50) {
         const int discountedSeats = seats - 50;
 
-        const auto discountedMinorUnits =
-            unitPrice().minorUnits() * discountedSeats / 2;
-
-        total += Money::fromMinor(discountedMinorUnits);
+        const Money undiscounted = unitPrice() * discountedSeats;
+        total += undiscounted.percentOf(50);
     }
 
     return total;
