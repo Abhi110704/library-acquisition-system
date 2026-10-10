@@ -2964,6 +2964,28 @@ static void testInputHardening() {
     assert(throwsExpected<std::invalid_argument>([&]() {
         (void)Journal("J", "Title", "ISSN", 0, "Publisher", 2024, Money::of(1));
     }));
+
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)Journal("J-BLANK-ISSN", "Title", "   ", 12, "Publisher", 2024, Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)EBook("E-BLANK-ISBN", "Title", {}, "   ", "Publisher", 2024,
+                    Money::of(1), "https://example.com/ebook");
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)ElectronicResource("R-NEG-FEE", "Title", "Publisher", 2024,
+                    Money::of(1), "https://example.com/resource",
+                    LicenseModel::Perpetual, Money::fromMinor(-1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)ElectronicResource("R-BAD-LICENSE", "Title", "Publisher", 2024,
+                    Money::of(1), "https://example.com/resource",
+                    static_cast<LicenseModel>(999));
+    }));
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() {
         (void)AudioBook("A", "Title", "Narrator", 0, "Publisher", 2024,
