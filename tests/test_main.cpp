@@ -2982,6 +2982,48 @@ static void testInputHardening() {
     ++g_checks;
     assert(nextUsdYear.total().currency() == "USD");
 
+
+    // Currency survives a save/load round-trip, including platform fees.
+    Catalog usdCatalog;
+    usdCatalog.emplace<ElectronicResource>(
+        "USD-R", "USD Database", "Publisher", 2024,
+        Money::of(10, 0, "USD"), "https://example.com/usd",
+        LicenseModel::Perpetual, Money::of(5, 0, "USD"));
+    usdCatalog.addHoldings("USD-R", 3);
+    std::ostringstream usdSerialized;
+    usdCatalog.save(usdSerialized);
+    std::istringstream usdInput(usdSerialized.str());
+    Catalog usdRestored = Catalog::load(usdInput);
+    const auto* usdResource =
+        dynamic_cast<const ElectronicResource*>(usdRestored.find("USD-R"));
+    ++g_checks;
+    assert(usdResource != nullptr);
+    ++g_checks;
+    assert(usdResource->unitPrice() == Money::of(10, 0, "USD"));
+    ++g_checks;
+    assert(usdResource->platformFee() == Money::of(5, 0, "USD"));
+    ++g_checks;
+    assert(usdRestored.holdings("USD-R") == 3);
+
+    // The default zero fee is normalized to the price currency.
+    ElectronicResource defaultUsdFee(
+        "USD-DEFAULT", "USD Resource", "Publisher", 2024,
+        Money::of(10, 0, "USD"), "https://example.com/default-usd");
+    ++g_checks;
+    assert(defaultUsdFee.platformFee() == Money::of(0, 0, "USD"));
+
+    // Older INR-only files remain readable for backward compatibility.
+    std::istringstream legacyInput(
+        "BOOK \"LEGACY\" \"Legacy Book\" \"Publisher\" 2020 123 "
+        "\"ISBN-LEGACY\" 1 Paperback 1 \"Author\" 4");
+    Catalog legacy = Catalog::load(legacyInput);
+    ++g_checks;
+    assert(legacy.find("LEGACY") != nullptr);
+    ++g_checks;
+    assert(legacy.get("LEGACY").unitPrice() == Money::fromMinor(123));
+    ++g_checks;
+    assert(legacy.holdings("LEGACY") == 4);
+
     // Reject hostile/malformed persistence metadata before allocating huge vectors.
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([]() {
