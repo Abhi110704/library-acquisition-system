@@ -589,9 +589,13 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
                 Money cost;
 
                 if (r && rejected.quantity > 0) {
-                    preTaxCost = r->costFor(rejected.quantity);
-                    tax = taxFor(*r, preTaxCost);
-                    cost = preTaxCost + tax;
+                    try {
+                        preTaxCost = selectedCost(*r, rejected.quantity);
+                        tax = taxFor(*r, preTaxCost);
+                        cost = preTaxCost + tax;
+                    } catch (const std::exception&) {
+                        // The batch is rejected below even if a diagnostic quote overflows.
+                    }
                 }
 
                 std::string why;
@@ -725,9 +729,13 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
             Money cost;
 
             if (r && req.quantity > 0) {
-                preTaxCost = selectedCost(*r, req.quantity);
-                tax = taxFor(*r, preTaxCost);
-                cost = preTaxCost + tax;
+                try {
+                    preTaxCost = selectedCost(*r, req.quantity);
+                    tax = taxFor(*r, preTaxCost);
+                    cost = preTaxCost + tax;
+                } catch (const std::exception&) {
+                    // A diagnostic quote should never prevent rejection records.
+                }
             }
 
             std::string why;
