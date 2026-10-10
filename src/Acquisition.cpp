@@ -1,5 +1,6 @@
 #include "bookmgmt/Acquisition.h"
 
+#include <cctype>
 #include <iomanip>
 #include <ostream>
 #include <stdexcept>
@@ -11,6 +12,17 @@
 #include "bookmgmt/MT26009_Journal.h"
 
 namespace bookmgmt {
+
+namespace {
+
+bool isBlank(const std::string& value) {
+    for (unsigned char ch : value) {
+        if (!std::isspace(ch)) return false;
+    }
+    return true;
+}
+
+}  // namespace
 
 AcquisitionManager::AcquisitionManager(Catalog& catalog, Budget& budget)
     : catalog_(catalog), budget_(budget) {}
@@ -30,13 +42,13 @@ void AcquisitionManager::addVendor(
     const std::string& vendor,
     Money price) {
 
-    if (resourceIdOrTitle.empty()) {
+    if (isBlank(resourceIdOrTitle)) {
         throw std::invalid_argument(
             "resource id or title must not be empty"
         );
     }
 
-    if (vendor.empty()) {
+    if (isBlank(vendor)) {
         throw std::invalid_argument(
             "vendor name must not be empty"
         );
@@ -127,9 +139,7 @@ Money AcquisitionManager::costForVendorPrice(
 
         Money total = platformFee + pricePerUnit * fullPriceSeats;
         if (discountedSeats > 0) {
-            total += Money::fromMinor(
-                (pricePerUnit.minorUnits() * discountedSeats) / 2
-            );
+            total += (pricePerUnit * discountedSeats).percentOf(50);
         }
         return total;
     }
@@ -139,9 +149,7 @@ Money AcquisitionManager::costForVendorPrice(
     if (resource.category() == ResourceCategory::Book) {
         const auto* book = dynamic_cast<const Book*>(&resource);
         if (book && book->binding() == Binding::Hardcover) {
-            total = Money::fromMinor(
-                (total.minorUnits() * 120) / 100
-            );
+            total += total.percentOf(20);
         }
     } else if (resource.category() == ResourceCategory::Journal) {
         const auto* journal = dynamic_cast<const Journal*>(&resource);
@@ -152,9 +160,7 @@ Money AcquisitionManager::costForVendorPrice(
 
     // Q5: print items receive 10% off for 10 or more copies.
     if (quantity >= 10) {
-        total = Money::fromMinor(
-            (total.minorUnits() * 90) / 100
-        );
+        total = total.percentOf(90);
     }
 
     return total;
@@ -194,9 +200,7 @@ Money AcquisitionManager::taxFor(const Resource& resource, Money preTaxCost) con
         return Money::of(0);
     }
 
-    return Money::fromMinor(
-        (preTaxCost.minorUnits() * percent) / 100
-    );
+    return preTaxCost.percentOf(percent);
 }
 
 void AcquisitionManager::setTaxRates(TaxRates rates) {
@@ -243,9 +247,9 @@ void AcquisitionManager::setDepartmentBudget(
     const std::string& department,
     Budget budget) {
 
-    if (department.empty()) {
+    if (isBlank(department)) {
         throw std::invalid_argument(
-            "department name must not be empty"
+            "department name must not be empty or whitespace"
         );
     }
 
@@ -258,9 +262,9 @@ void AcquisitionManager::setDepartmentBudget(
 Budget& AcquisitionManager::departmentBudget(
     const std::string& department) {
 
-    if (department.empty()) {
+    if (isBlank(department)) {
         throw std::invalid_argument(
-            "department name must not be empty"
+            "department name must not be empty or whitespace"
         );
     }
 
@@ -270,9 +274,9 @@ Budget& AcquisitionManager::departmentBudget(
 const Budget& AcquisitionManager::departmentBudget(
     const std::string& department) const {
 
-    if (department.empty()) {
+    if (isBlank(department)) {
         throw std::invalid_argument(
-            "department name must not be empty"
+            "department name must not be empty or whitespace"
         );
 
     }
