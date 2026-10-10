@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <cstdint>
 #include <iomanip>
 #include <istream>
+#include <limits>
 #include <memory>
 #include <ostream>
 #include <stdexcept>
@@ -70,8 +72,8 @@ void writeAuthors(std::ostream& os, const std::vector<std::string>& authors) {
 
 std::vector<std::string> readAuthors(std::istream& is) {
     std::size_t count = 0;
-    if (!(is >> count)) {
-        throw std::invalid_argument("invalid author count in catalog file");
+    if (!(is >> count) || count > 100000) {
+        throw std::invalid_argument("invalid or excessive author count in catalog file");
     }
 
     std::vector<std::string> authors;
@@ -238,9 +240,15 @@ int Catalog::holdings(const std::string& id) const {
 void Catalog::addHoldings(const std::string& id, int units) {
     auto it = items_.find(id);
     if (it == items_.end()) throw NotFoundError(id);
-    if (it->second.holdings + units < 0)
+    const std::int64_t updated =
+        static_cast<std::int64_t>(it->second.holdings) + static_cast<std::int64_t>(units);
+    if (updated < 0) {
         throw std::invalid_argument("holdings cannot become negative");
-    it->second.holdings += units;
+    }
+    if (updated > std::numeric_limits<int>::max()) {
+        throw std::overflow_error("catalogue holdings exceed the supported integer range");
+    }
+    it->second.holdings = static_cast<int>(updated);
 }
 
 std::vector<const Resource*> Catalog::where(
