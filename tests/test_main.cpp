@@ -1230,6 +1230,17 @@ static void testCancellation() {
     ++g_checks;
     assert(c.holdings("B1") == 1);
 
+    // A cancelled order cannot be cancelled twice. Failed repeat attempts
+    // must not refund the budget a second time or corrupt title accounting.
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() { (void)acq.cancel(1); }));
+    ++g_checks;
+    assert(c.holdings("B1") == 1);
+    ++g_checks;
+    assert(b.spent() == Money::of(300));
+    ++g_checks;
+    assert(b.usageFor(ResourceCategory::Book).titleCounts.at("Clean Code") == 1);
+
     // Budget and quota usage refunded.
     ++g_checks;
     assert(b.spent() == Money::of(300));
@@ -3056,6 +3067,85 @@ static void testInputHardening() {
     }));
 }
 
+
+static void testAcquisitionInputSafety() {
+    // A holdings overflow must be rejected before spending budget.
+    Catalog holdingsCatalog;
+    holdingsCatalog.emplace<Book>(
+        "HARD-HOLD", "Holdings Safety", std::vector<std::string>{"A"},
+        "ISBN-HARD-HOLD", "Publisher", 2024, Money::of(1));
+    holdingsCatalog.addHoldings("HARD-HOLD", std::numeric_limits<int>::max() - 1);
+    Budget holdingsBudget(Money::of(100));
+    AcquisitionManager holdingsAcq(holdingsCatalog, holdingsBudget);
+
+    std::string reason;
+    ++g_checks;
+    assert(!holdingsAcq.canPurchase("HARD-HOLD", 2, &reason));
+    ++g_checks;
+    assert(reason.find("holdings would overflow") != std::string::npos);
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)holdingsAcq.purchase("HARD-HOLD", 2);
+    }));
+    ++g_checks;
+    assert(holdingsBudget.spent() == Money::of(0));
+    ++g_checks;
+    assert(holdingsCatalog.holdings("HARD-HOLD") == std::numeric_limits<int>::max() - 1);
+
+    const auto rejectedNormal = holdingsAcq.processBatch({{"HARD-HOLD", 2}});
+    ++g_checks;
+    assert(rejectedNormal.size() == 1 && !rejectedNormal[0].approved);
+    ++g_checks;
+    assert(holdingsBudget.spent() == Money::of(0));
+    ++g_checks;
+    assert(holdingsCatalog.holdings("HARD-HOLD") == std::numeric_limits<int>::max() - 1);
+
+    // Individually valid requests can overflow combined holdings in an
+    // all-or-nothing batch. Neither request may be committed.
+    const auto rejectedAtomic = holdingsAcq.processBatch(
+        {{"HARD-HOLD", 1}, {"HARD-HOLD", 1}}, true);
+    ++g_checks;
+    assert(rejectedAtomic.size() == 2);
+    ++g_checks;
+    assert(!rejectedAtomic[0].approved && !rejectedAtomic[1].approved);
+    ++g_checks;
+    assert(rejectedAtomic[1].reason.find("holdings would overflow") != std::string::npos);
+    ++g_checks;
+    assert(holdingsBudget.spent() == Money::of(0));
+    ++g_checks;
+    assert(holdingsCatalog.holdings("HARD-HOLD") == std::numeric_limits<int>::max() - 1);
+
+    // A positive quantity may still overflow the Money representation.
+    // canPurchase and processBatch must report rejection instead of leaking
+    // an exception or partially mutating state.
+    using Limits = std::numeric_limits<std::int64_t>;
+    Catalog priceCatalog;
+    priceCatalog.emplace<Book>(
+        "BIG-PRICE", "Price Safety", std::vector<std::string>{"A"},
+        "ISBN-BIG-PRICE", "Publisher", 2024,
+        Money::fromMinor(Limits::max() / 2));
+    Budget priceBudget(Money::fromMinor(Limits::max()));
+    AcquisitionManager priceAcq(priceCatalog, priceBudget);
+
+    ++g_checks;
+    assert(!priceAcq.canPurchase("BIG-PRICE", 3, &reason));
+    ++g_checks;
+    assert(reason.find("overflow") != std::string::npos);
+    const auto overflowBatch = priceAcq.processBatch({{"BIG-PRICE", 3}});
+    ++g_checks;
+    assert(overflowBatch.size() == 1 && !overflowBatch[0].approved);
+    ++g_checks;
+    assert(overflowBatch[0].reason.find("overflow") != std::string::npos);
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)priceAcq.purchase("BIG-PRICE", 3);
+    }));
+    ++g_checks;
+    assert(priceBudget.spent() == Money::fromMinor(0));
+    ++g_checks;
+    assert(priceCatalog.holdings("BIG-PRICE") == 0);
+}
+
 int main() {
     testJournal();
     testMoney();
@@ -3077,6 +3167,7 @@ int main() {
     testLending();
     testMoneyCurrencies();
     testInputHardening();
+    testAcquisitionInputSafety();
 
     std::cout << g_checks << "/" << g_checks
               << " checks passed (assert-based tests)\n";
