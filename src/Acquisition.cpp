@@ -635,6 +635,7 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
 
     std::size_t failureIndex = reqs.size();
     std::string failureReason;
+    std::map<std::string, std::int64_t> projectedHoldings;
 
     for (std::size_t i = 0; i < reqs.size(); ++i) {
         const auto& req = reqs[i];
@@ -652,9 +653,30 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
             break;
         }
 
-        const Money preTaxCost = selectedCost(*r, req.quantity);
-        const Money tax = taxFor(*r, preTaxCost);
-        const Money cost = preTaxCost + tax;
+        std::int64_t currentHoldings = catalog_.holdings(req.resourceId);
+        const auto projected = projectedHoldings.find(req.resourceId);
+        if (projected != projectedHoldings.end()) {
+            currentHoldings = projected->second;
+        }
+        if (req.quantity > std::numeric_limits<int>::max() - currentHoldings) {
+            failureIndex = i;
+            failureReason = "catalogue holdings would overflow";
+            break;
+        }
+        projectedHoldings[req.resourceId] = currentHoldings + req.quantity;
+
+        Money preTaxCost = Money::fromMinor(0, r->unitPrice().currency());
+        Money tax = Money::fromMinor(0, r->unitPrice().currency());
+        Money cost = Money::fromMinor(0, r->unitPrice().currency());
+        try {
+            preTaxCost = selectedCost(*r, req.quantity);
+            tax = taxFor(*r, preTaxCost);
+            cost = preTaxCost + tax;
+        } catch (const std::exception& e) {
+            failureIndex = i;
+            failureReason = e.what();
+            break;
+        }
 
         Budget* simulatedBudget = &simulatedDefault;
 
