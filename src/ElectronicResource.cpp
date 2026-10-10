@@ -57,6 +57,9 @@ ElectronicResource::ElectronicResource(
     if (!validLicense(license_)) {
         throw std::invalid_argument("invalid electronic license model");
     }
+    if (platformFee_.isZero() && platformFee_.currency() != unitPrice().currency()) {
+        platformFee_ = Money::fromMinor(0, unitPrice().currency());
+    }
     if (platformFee_.currency() != unitPrice().currency()) {
         throw std::invalid_argument("platform fee currency must match the resource price currency");
     }
