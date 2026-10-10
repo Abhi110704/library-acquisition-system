@@ -1,7 +1,9 @@
 #include "bookmgmt/Acquisition.h"
 
 #include <cctype>
+#include <cstdint>
 #include <iomanip>
+#include <limits>
 #include <ostream>
 #include <stdexcept>
 #include <utility>
@@ -326,18 +328,19 @@ bool AcquisitionManager::canPurchase(
         if (quantity <= 0) {
             why = "quantity must be positive";
         } else {
-            const Money preTaxCost = selectedCost(*r, quantity);
-            const Money tax = taxFor(*r, preTaxCost);
-            const Money cost = preTaxCost + tax;
-
             try {
-                why = budgetFor(department).check(
-                    r->category(),
-                    quantity,
-                    cost,
-                    r->title()
-                );
-            } catch (const std::invalid_argument& e) {
+                const int currentHoldings = catalog_.holdings(id);
+                if (quantity > std::numeric_limits<int>::max() - currentHoldings) {
+                    why = "catalogue holdings would overflow";
+                } else {
+                    const Money preTaxCost = selectedCost(*r, quantity);
+                    const Money tax = taxFor(*r, preTaxCost);
+                    const Money cost = preTaxCost + tax;
+                    why = budgetFor(department).check(
+                        r->category(), quantity, cost, r->title()
+                    );
+                }
+            } catch (const std::exception& e) {
                 why = e.what();
             }
         }
@@ -403,8 +406,13 @@ const PurchaseRecord& AcquisitionManager::purchase(
     const Money preTaxCost = selectedCost(r, quantity, &vendor);
     const Money tax = taxFor(r, preTaxCost);
     const Money cost = preTaxCost + tax;
+    const int currentHoldings = catalog_.holdings(id);
+    if (quantity > std::numeric_limits<int>::max() - currentHoldings) {
+        throw std::overflow_error("catalogue holdings would overflow");
+    }
 
-    budgetFor(department).commit(
+    Budget& targetBudget = budgetFor(department);
+    targetBudget.commit(
         r.category(),
         quantity,
         cost,
