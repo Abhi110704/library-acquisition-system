@@ -72,10 +72,12 @@ Added a currency code to `Money`. Adding, subtracting, or comparing different cu
 
 ## Q16 - Assert-based Tests
 
-Replaced the custom test macros with standard C++ `assert` checks while keeping the original test meanings.
+Replaced the custom test macros with standard C++ `assert` checks while keeping the original test meanings. The test source explicitly undefines `NDEBUG` before including `<cassert>`, so Release configuration flags do not silently disable the checks.
 
 ## Verification
 
-The test suite passes with:
+The test suite currently passes with:
 
-567/567 checks passed
+637/637 checks passed (assert-based tests; Debug CI)
+
+The expanded suite also exercises arithmetic overflow, malformed currency codes, invalid metadata and enum values, catalogue holdings limits, budget/vendor currency mismatches, currency-aware persistence, duplicate cancellation, and acquisition/batch overflow rejection. Optional starter-README ideas such as `Magazine` and priority-based batch ordering are not claimed as implemented.
