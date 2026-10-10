@@ -37,6 +37,10 @@ public:
     bool isZero() const { return minor_ == 0; }
     bool isNegative() const { return minor_ < 0; }
 
+    // Return this amount multiplied by a non-negative percentage, truncating
+    // fractional minor units toward zero. Uses overflow-checked arithmetic.
+    Money percentOf(int percent) const;
+
     Money& operator+=(Money o);
     Money& operator-=(Money o);
     Money& operator*=(std::int64_t k);
