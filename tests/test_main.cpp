@@ -3005,6 +3005,14 @@ static void testInputHardening() {
     ++g_checks;
     assert(usdRestored.holdings("USD-R") == 3);
 
+    Budget usdPurchaseBudget(Money::of(100, 0, "USD"));
+    AcquisitionManager usdAcquisitions(usdRestored, usdPurchaseBudget);
+    const auto& usdOrder = usdAcquisitions.purchase("USD-R", 1);
+    ++g_checks;
+    assert(usdOrder.cost == Money::of(15, 0, "USD"));
+    ++g_checks;
+    assert(usdPurchaseBudget.spent() == Money::of(15, 0, "USD"));
+
     // The default zero fee is normalized to the price currency.
     ElectronicResource defaultUsdFee(
         "USD-DEFAULT", "USD Resource", "Publisher", 2024,
@@ -3023,6 +3031,11 @@ static void testInputHardening() {
     assert(legacy.get("LEGACY").unitPrice() == Money::fromMinor(123));
     ++g_checks;
     assert(legacy.holdings("LEGACY") == 4);
+
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Thesis("T-BAD", "Title", "   ", "M.Tech", "Supervisor", "Publisher", 2024);
+    }));
 
     // Reject hostile/malformed persistence metadata before allocating huge vectors.
     ++g_checks;
