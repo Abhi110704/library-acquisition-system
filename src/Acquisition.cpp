@@ -527,18 +527,19 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
             } else if (req.quantity <= 0) {
                 why = "quantity must be positive";
             } else {
-                preTaxCost = selectedCost(*r, req.quantity);
-                tax = taxFor(*r, preTaxCost);
-                cost = preTaxCost + tax;
-
                 try {
-                    why = budgetFor(req.department).check(
-                        r->category(),
-                        req.quantity,
-                        cost,
-                        r->title()
-                    );
-                } catch (const std::invalid_argument& e) {
+                    const int currentHoldings = catalog_.holdings(req.resourceId);
+                    if (req.quantity > std::numeric_limits<int>::max() - currentHoldings) {
+                        why = "catalogue holdings would overflow";
+                    } else {
+                        preTaxCost = selectedCost(*r, req.quantity);
+                        tax = taxFor(*r, preTaxCost);
+                        cost = preTaxCost + tax;
+                        why = budgetFor(req.department).check(
+                            r->category(), req.quantity, cost, r->title()
+                        );
+                    }
+                } catch (const std::exception& e) {
                     why = e.what();
                 }
             }
