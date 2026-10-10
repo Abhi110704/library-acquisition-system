@@ -25,3 +25,12 @@ jobs:
 
       - name: Run regression tests
         run: ctest --test-dir build --output-on-failure --verbose
+
+      - name: Configure Release build
+        run: cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Release targets
+        run: cmake --build build-release --parallel 2
+
+      - name: Run Release regression tests (assertions must remain active)
+        run: ctest --test-dir build-release --output-on-failure --verbose
