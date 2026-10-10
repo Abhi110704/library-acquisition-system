@@ -458,6 +458,11 @@ const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
             "only an approved purchase can be cancelled"
         );
     }
+    for (const auto& order : history_) {
+        if (order.isCancellation && order.relatedOrderNo == orderNo) {
+            throw std::invalid_argument("order has already been cancelled");
+        }
+    }
 
     // Copy all values before appending a new history record because push_back
     // may reallocate history_ and invalidate references into the vector.
@@ -471,8 +476,14 @@ const PurchaseRecord& AcquisitionManager::cancel(int orderNo) {
     const std::string department = target->department;
 
     const Resource& resource = catalog_.get(resourceId);
+    if (catalog_.holdings(resourceId) < quantity) {
+        throw std::invalid_argument(
+            "cannot cancel order: catalogue holdings are below the original quantity"
+        );
+    }
+    Budget& targetBudget = budgetFor(department);
 
-    budgetFor(department).refund(
+    targetBudget.refund(
         category,
         quantity,
         cost,
