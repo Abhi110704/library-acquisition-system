@@ -2910,6 +2910,18 @@ static void testInputHardening() {
         (void)Money::fromMinor(1, "US");
     }));
 
+    // A resource's configured currency cannot be changed behind other
+    // currency-aware fields (for example, an electronic platform fee).
+    Book currencyGuardBook(
+        "CURRENCY-GUARD", "Currency Guard", {"Author"}, "ISBN-CURRENCY",
+        "Publisher", 2024, Money::of(10, 0, "USD"));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        currencyGuardBook.setUnitPrice(Money::of(5));
+    }));
+    ++g_checks;
+    assert(currencyGuardBook.unitPrice() == Money::of(10, 0, "USD"));
+
     // Constructors reject blank identifiers/titles and nonsensical required fields.
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() {
