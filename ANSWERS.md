@@ -78,6 +78,6 @@ Replaced the custom test macros with standard C++ `assert` checks while keeping 
 
 The test suite currently passes with:
 
-649/649 checks passed (assert-based tests; Debug and Release CI)
+653/653 checks passed (assert-based tests; Debug and Release CI)
 
-The expanded suite also exercises arithmetic overflow, malformed currency codes, invalid metadata and enum values, catalogue holdings limits, budget/vendor currency mismatches, currency-aware persistence, unsupported/truncated catalogue files, duplicate cancellation, and acquisition/batch overflow rejection. The exception expectation helper is also tested for the expected type, a different type, and no exception. Optional starter-README ideas such as `Magazine` and priority-based batch ordering are not claimed as implemented.
+The expanded suite also exercises arithmetic overflow, malformed currency codes, invalid metadata and enum values, catalogue holdings limits, budget/vendor currency mismatches, currency-aware persistence, unsupported/truncated catalogue files, duplicate cancellation, bibliography/electronic-resource validation, and acquisition/batch overflow rejection. The exception expectation helper is also tested for the expected type, a different type, and no exception. Optional starter-README ideas such as `Magazine` and priority-based batch ordering are not claimed as implemented.
