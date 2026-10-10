@@ -1874,6 +1874,8 @@ static void testVendors() {
     // Invalid vendor input is rejected.
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(acq.addVendor("VB1", "", Money::of(10))); }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() { (void)(acq.addVendor("VB1", "Wrong Currency", Money::of(10, 0, "USD"))); }));
 
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(acq.addVendor("VB1", "Bad Price Vendor", Money::fromMinor(-1))); }));
@@ -3012,6 +3014,13 @@ static void testInputHardening() {
     assert(usdOrder.cost == Money::of(15, 0, "USD"));
     ++g_checks;
     assert(usdPurchaseBudget.spent() == Money::of(15, 0, "USD"));
+
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)ElectronicResource("USD-BAD-FEE", "Bad Fee", "Publisher", 2024,
+            Money::of(10, 0, "USD"), "https://example.com/bad-fee",
+            LicenseModel::Perpetual, Money::of(1, 0, "INR"));
+    }));
 
     // The default zero fee is normalized to the price currency.
     ElectronicResource defaultUsdFee(
