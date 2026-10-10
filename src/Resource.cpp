@@ -44,9 +44,6 @@ Resource::Resource(std::string id, std::string title, std::string publisher,
 }
 
 void Resource::setUnitPrice(Money price) {
-    if (price.currency() != unitPrice_.currency()) {
-        throw std::invalid_argument("price currency must match the resource currency");
-    }
     if (price.isNegative()) throw std::invalid_argument("price must not be negative");
     unitPrice_ = price;
 }
