@@ -99,6 +99,26 @@ that order. Categories without a quota are limited only by the overall budget.
 a base one. Searches return `const Resource*` pointers that stay valid until
 the item is removed.
 
+## Input validation and edge cases
+
+The implementation rejects empty or whitespace-only required fields, invalid
+resource metadata (including non-positive years, invalid enum values, and
+non-positive journal issue counts or audiobook durations), negative prices,
+invalid currency codes, and mismatched currency operations. `Money` arithmetic
+checks for 64-bit overflow and reports it with `std::overflow_error` rather
+than wrapping into an incorrect amount. Catalogue holdings are guarded against
+negative values and integer overflow.
+
+The assert-based regression suite includes boundary and invalid-input cases
+for arithmetic overflow, `INT64_MIN` formatting, invalid currency codes,
+invalid resource metadata, holdings at `INT_MAX`, budget currency mismatches,
+vendor currency mismatches, and malformed persisted author counts. Catalogue
+files saved by the current version use a `CATALOG_V2 2` header and preserve
+currency codes; existing unversioned files are still read as INR catalogues.
+
+GitHub Actions builds the project in Debug mode and runs CTest so assertions
+remain enabled in CI. See the **Actions** tab for the build/test result.
+
 ## Minimal usage
 
 ```cpp
