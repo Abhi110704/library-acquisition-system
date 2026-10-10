@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - input-hardening-edge-cases
   pull_request:
   workflow_dispatch:
 
