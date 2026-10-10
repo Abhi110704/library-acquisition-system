@@ -1,10 +1,26 @@
 #include "bookmgmt/Book.h"
 
+#include <cctype>
 #include <ostream>
 #include <stdexcept>
 #include <utility>
 
 namespace bookmgmt {
+
+namespace {
+
+bool isBlank(const std::string& value) {
+    for (unsigned char ch : value) {
+        if (!std::isspace(ch)) return false;
+    }
+    return true;
+}
+
+bool validBinding(Binding binding) {
+    return binding == Binding::Paperback || binding == Binding::Hardcover;
+}
+
+}  // namespace
 
 std::string joinAuthors(const std::vector<std::string>& authors) {
     std::string out;
@@ -30,6 +46,12 @@ Book::Book(std::string id, std::string title,
       isbn_(std::move(isbn)),
       edition_(edition),
       binding_(binding) {
+    if (isBlank(isbn_)) {
+        throw std::invalid_argument("ISBN must not be empty or whitespace");
+    }
+    if (!validBinding(binding_)) {
+        throw std::invalid_argument("invalid book binding");
+    }
     if (edition_ < 1) {
         throw std::invalid_argument("edition must be >= 1");
     }
@@ -43,16 +65,12 @@ Money Book::costFor(int quantity) const {
 
     // Q4: hardcover books cost 20% more.
     if (binding_ == Binding::Hardcover) {
-        total = Money::fromMinor(
-            total.minorUnits() + total.minorUnits() / 5
-        );
+        total += total.percentOf(20);
     }
 
     // Q5: print items receive 10% off for bulk orders of 10 or more.
     if (quantity >= 10) {
-        total = Money::fromMinor(
-            total.minorUnits() * 90 / 100
-        );
+        total = total.percentOf(90);
     }
 
     return total;
