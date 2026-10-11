@@ -12,6 +12,20 @@ namespace bookmgmt {
 
 namespace {
 
+bool isValidCategory(ResourceCategory category) {
+    switch (category) {
+        case ResourceCategory::Book:
+        case ResourceCategory::ElectronicResource:
+        case ResourceCategory::Journal:
+        case ResourceCategory::Magazine:
+        case ResourceCategory::EBook:
+        case ResourceCategory::AudioBook:
+        case ResourceCategory::Thesis:
+            return true;
+    }
+    return false;
+}
+
 // Categories displayed by Budget::print().
 const ResourceCategory kAllCategories[] = {
     ResourceCategory::Book,
@@ -36,6 +50,9 @@ Budget::Budget(Money total)
 }
 
 void Budget::setQuota(ResourceCategory c, Quota q) {
+    if (!isValidCategory(c)) {
+        throw std::invalid_argument("invalid resource category for quota");
+    }
     if (q.maxUnits < 0 ||
         q.maxSpend.isNegative() ||
         q.maxTitles < -1) {
@@ -117,6 +134,11 @@ Budget::Failure Budget::evaluate(
     Money cost,
     const std::string& titleKey,
     std::string& why) const {
+
+    if (!isValidCategory(c)) {
+        why = "invalid resource category";
+        return Failure::BadInput;
+    }
 
     if (units <= 0) {
         why = "quantity must be positive";
