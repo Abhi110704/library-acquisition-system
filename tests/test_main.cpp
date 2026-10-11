@@ -3526,14 +3526,14 @@ static void testInputHardening() {
     ++g_checks;
     assert(throwsExpected<DuplicateIdError>([]() {
         std::istringstream duplicateIds(
-            "BOOK \\\"DUP\\\" \\\"First\\\" \\\"Publisher\\\" 2024 100 \\\"ISBN-1\\\" 1 Paperback 1 \\\"A\\\" 0 "
-            "BOOK \\\"DUP\\\" \\\"Second\\\" \\\"Publisher\\\" 2024 100 \\\"ISBN-2\\\" 1 Paperback 1 \\\"A\\\" 0");
+            "BOOK \"DUP\" \"First\" \"Publisher\" 2024 100 \"ISBN-1\" 1 Paperback 1 \"A\" 0 "
+            "BOOK \"DUP\" \"Second\" \"Publisher\" 2024 100 \"ISBN-2\" 1 Paperback 1 \"A\" 0");
         (void)Catalog::load(duplicateIds);
     }));
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([]() {
         std::istringstream truncatedMagazine(
-            "CATALOG_V2 2 MAGAZINE \\\"M\\\" \\\"Title\\\" \\\"Publisher\\\" 2024 100 \\\"INR\\\" \\\"ISSN\\\" 12");
+            "CATALOG_V2 2 MAGAZINE \"M\" \"Title\" \"Publisher\" 2024 100 \"INR\" \"ISSN\" 12");
         (void)Catalog::load(truncatedMagazine);
     }));
     std::istringstream emptyCatalogInput("");
