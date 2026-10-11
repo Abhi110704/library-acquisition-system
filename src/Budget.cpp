@@ -17,6 +17,7 @@ const ResourceCategory kAllCategories[] = {
     ResourceCategory::Book,
     ResourceCategory::ElectronicResource,
     ResourceCategory::Journal,
+    ResourceCategory::Magazine,
     ResourceCategory::EBook,
     ResourceCategory::AudioBook,
     ResourceCategory::Thesis
