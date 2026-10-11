@@ -97,6 +97,145 @@ static void testJournal() {
     assert(b.quotaFor(ResourceCategory::Journal).has_value());
 }
 
+static void testMagazine() {
+    Magazine magazine(
+        "M1", "Science Monthly", "1234-5678", 12, "Example Press",
+        2026, Money::of(100), Money::of(2), 1);
+
+    ++g_checks;
+    assert(magazine.category() == ResourceCategory::Magazine);
+    ++g_checks;
+    assert(!magazine.isDigital());
+    ++g_checks;
+    assert(magazine.issn() == "1234-5678");
+    ++g_checks;
+    assert(magazine.issuesPerYear() == 12);
+    ++g_checks;
+    assert(magazine.subscriptionYears() == 1);
+    ++g_checks;
+    assert(magazine.postagePerIssue() == Money::of(2));
+
+    // One copy costs 100 subscription + 12 issues x 2 postage = 124.
+    ++g_checks;
+    assert(magazine.costFor(1) == Money::of(124));
+    ++g_checks;
+    assert(magazine.costFor(2) == Money::of(248));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)magazine.costFor(0);
+    }));
+
+    Magazine twoYears(
+        "M2", "Quarterly Review", "2345-6789", 4, "Review Press",
+        2025, Money::of(50), Money::of(3), 2);
+    // Per copy: 50 x 2 + 3 x 4 issues x 2 years = 124.
+    ++g_checks;
+    assert(twoYears.costFor(3) == Money::of(372));
+
+    Magazine bulk(
+        "M3", "Bulk Magazine", "3456-7890", 4, "Bulk Press",
+        2025, Money::of(20), Money::of(1), 1);
+    // 9 copies cost 216; 10 copies cost (200 + 40) x 90% = 216.
+    ++g_checks;
+    assert(bulk.costFor(9) == Money::of(216));
+    ++g_checks;
+    assert(bulk.costFor(10) == Money::of(216));
+
+    Magazine boundary(
+        "M4", "Bulk Boundary", "4567-8901", 1, "Boundary Press",
+        2025, Money::of(100), Money::of(0), 1);
+    ++g_checks;
+    assert(boundary.costFor(9) == Money::of(900));
+    ++g_checks;
+    assert(boundary.costFor(10) == Money::of(900));
+
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Magazine("M-NEG", "Invalid Magazine", "5678-9012",
+                       12, "Publisher", 2026, Money::of(10),
+                       Money::fromMinor(-1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Magazine("M-CURRENCY", "Invalid Magazine", "5678-9013",
+                       12, "Publisher", 2026, Money::of(10, 0, "USD"),
+                       Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Magazine("M-ISSUES", "Invalid Magazine", "5678-9014",
+                       0, "Publisher", 2026, Money::of(10), Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Magazine("M-YEARS", "Invalid Magazine", "5678-9015",
+                       12, "Publisher", 2026, Money::of(10), Money::of(1), 0);
+    }));
+
+    std::ostringstream details;
+    details << magazine;
+    ++g_checks;
+    assert(details.str().find("postage per issue: 2.00") != std::string::npos);
+    const Resource& resource = magazine;
+    ++g_checks;
+    assert(resource.costFor(1) == Money::of(124));
+
+    Catalog catalog;
+    catalog.emplace<Magazine>(
+        "M-SAVE", "Persisted Magazine", "6789-0123", 6, "Catalog Press",
+        2026, Money::of(30, 0, "USD"), Money::of(2, 0, "USD"), 2);
+    catalog.addHoldings("M-SAVE", 7);
+    catalog.emplace<Journal>(
+        "J-SAVE", "Persisted Journal", "7890-1234", 12, "Catalog Press",
+        2026, Money::of(25), 1);
+    std::ostringstream saved;
+    catalog.save(saved);
+    ++g_checks;
+    assert(saved.str().find("MAGAZINE") != std::string::npos);
+    std::istringstream input(saved.str());
+    Catalog loaded = Catalog::load(input);
+    const auto* loadedMagazine =
+        dynamic_cast<const Magazine*>(loaded.find("M-SAVE"));
+    ++g_checks;
+    assert(loadedMagazine != nullptr);
+    ++g_checks;
+    assert(loadedMagazine->postagePerIssue() == Money::of(2, 0, "USD"));
+    ++g_checks;
+    assert(loadedMagazine->unitPrice() == Money::of(30, 0, "USD"));
+    ++g_checks;
+    assert(loadedMagazine->costFor(2) == Money::of(156, 0, "USD"));
+    ++g_checks;
+    assert(loaded.holdings("M-SAVE") == 7);
+    ++g_checks;
+    assert(loaded.find("J-SAVE") != nullptr);
+    ++g_checks;
+    assert(dynamic_cast<const Magazine*>(loaded.find("J-SAVE")) == nullptr);
+
+    // Vendor quotes replace the subscription unit price, but retain postage
+    // and the discount on the combined cost.
+    Catalog vendorCatalog;
+    vendorCatalog.emplace<Magazine>(
+        "VM", "Vendor Magazine", "8901-2345", 12, "Publisher",
+        2026, Money::of(100), Money::of(2), 1);
+    Budget vendorBudget(Money::of(10000));
+    AcquisitionManager acquisitions(vendorCatalog, vendorBudget);
+    acquisitions.addVendor("VM", "Cheaper Vendor", Money::of(80));
+    ++g_checks;
+    assert(acquisitions.quote("VM", 2) == Money::of(208));
+    ++g_checks;
+    assert(acquisitions.quote("VM", 10) == Money::of(936));
+
+    // Extreme products must fail through checked Money arithmetic.
+    Magazine overflowMagazine(
+        "M-OVERFLOW", "Overflow Magazine", "9012-3456",
+        std::numeric_limits<int>::max(), "Publisher", 2026,
+        Money::of(0), Money::fromMinor(1), std::numeric_limits<int>::max());
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)overflowMagazine.costFor(std::numeric_limits<int>::max());
+    }));
+}
+
 static void testMoney() {
     ++g_checks;
     assert(Money::of(12, 5).toString() == "12.05");
@@ -3245,6 +3384,7 @@ static void testAcquisitionInputSafety() {
 
 int main() {
     testJournal();
+    testMagazine();
     testMoney();
     testResourcesAndCost();
     testCatalog();
