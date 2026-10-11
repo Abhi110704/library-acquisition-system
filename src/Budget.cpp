@@ -68,6 +68,9 @@ void Budget::setQuota(ResourceCategory c, Quota q) {
 }
 
 void Budget::removeQuota(ResourceCategory c) {
+    if (!isValidCategory(c)) {
+        throw std::invalid_argument("invalid resource category for quota removal");
+    }
     quotas_.erase(c);
 }
 
