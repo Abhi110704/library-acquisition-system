@@ -1861,6 +1861,126 @@ static void testDepartmentBudgets() {
 }
 
 
+static void testPriorityBatchOrdering() {
+    Catalog catalog;
+    catalog.emplace<Book>("LOW", "Low Priority", std::vector<std::string>{"A"},
+                          "ISBN-LOW", "Publisher", 2025, Money::of(70));
+    catalog.emplace<Book>("TIE1", "Tie One", std::vector<std::string>{"A"},
+                          "ISBN-TIE1", "Publisher", 2025, Money::of(5));
+    catalog.emplace<Book>("HIGH", "High Priority", std::vector<std::string>{"A"},
+                          "ISBN-HIGH", "Publisher", 2025, Money::of(70));
+    catalog.emplace<Book>("TIE2", "Tie Two", std::vector<std::string>{"A"},
+                          "ISBN-TIE2", "Publisher", 2025, Money::of(5));
+
+    Budget budget(Money::of(10000));
+    AcquisitionManager acq(catalog, budget);
+    const auto results = acq.processBatch({
+        {"LOW", 1, {}, std::numeric_limits<int>::min()},
+        {"TIE1", 1, {}, 0},
+        {"HIGH", 1, {}, std::numeric_limits<int>::max()},
+        {"TIE2", 1, {}, 0}
+    });
+
+    ++g_checks;
+    assert(results.size() == 4);
+    ++g_checks;
+    assert(results[0].resourceId == "HIGH");
+    ++g_checks;
+    assert(results[1].resourceId == "TIE1");
+    ++g_checks;
+    assert(results[2].resourceId == "TIE2");
+    ++g_checks;
+    assert(results[3].resourceId == "LOW");
+    ++g_checks;
+    assert(results[0].orderNo < results[1].orderNo &&
+           results[1].orderNo < results[2].orderNo &&
+           results[2].orderNo < results[3].orderNo);
+    ++g_checks;
+    assert(results[0].approved && results[1].approved &&
+           results[2].approved && results[3].approved);
+    ++g_checks;
+    assert(acq.history()[0].resourceId == "HIGH" &&
+           acq.history()[1].resourceId == "TIE1" &&
+           acq.history()[2].resourceId == "TIE2" &&
+           acq.history()[3].resourceId == "LOW");
+
+    // Priority changes who gets a scarce budget: the high-priority request
+    // must be considered first even when it appears later in the input list.
+    Catalog scarceCatalog;
+    scarceCatalog.emplace<Book>("SC-LOW", "Scarce Low", std::vector<std::string>{"A"},
+                                "ISBN-SC-LOW", "Publisher", 2025, Money::of(70));
+    scarceCatalog.emplace<Book>("SC-HIGH", "Scarce High", std::vector<std::string>{"A"},
+                                "ISBN-SC-HIGH", "Publisher", 2025, Money::of(70));
+    Budget scarceBudget(Money::of(100));
+    AcquisitionManager scarceAcq(scarceCatalog, scarceBudget);
+    const auto scarce = scarceAcq.processBatch({
+        {"SC-LOW", 1, {}, -1},
+        {"SC-HIGH", 1, {}, 100}
+    });
+    ++g_checks;
+    assert(scarce.size() == 2);
+    ++g_checks;
+    assert(scarce[0].resourceId == "SC-HIGH" && scarce[0].approved);
+    ++g_checks;
+    assert(scarce[1].resourceId == "SC-LOW" && !scarce[1].approved);
+    ++g_checks;
+    assert(scarceCatalog.holdings("SC-HIGH") == 1);
+    ++g_checks;
+    assert(scarceCatalog.holdings("SC-LOW") == 0);
+    ++g_checks;
+    assert(scarceBudget.spent() == Money::of(70));
+
+    // The atomic path must use the same order for simulation and execution.
+    Catalog atomicCatalog;
+    atomicCatalog.emplace<Book>("AT-A", "Atomic A", std::vector<std::string>{"A"},
+                                "ISBN-AT-A", "Publisher", 2025, Money::of(10));
+    atomicCatalog.emplace<Book>("AT-B", "Atomic B", std::vector<std::string>{"A"},
+                                "ISBN-AT-B", "Publisher", 2025, Money::of(10));
+    Budget atomicBudget(Money::of(100));
+    AcquisitionManager atomicAcq(atomicCatalog, atomicBudget);
+    const auto atomicSuccess = atomicAcq.processBatch({
+        {"AT-B", 1, {}, -5},
+        {"AT-A", 1, {}, 5}
+    }, true);
+    ++g_checks;
+    assert(atomicSuccess.size() == 2);
+    ++g_checks;
+    assert(atomicSuccess[0].resourceId == "AT-A" &&
+           atomicSuccess[1].resourceId == "AT-B");
+    ++g_checks;
+    assert(atomicSuccess[0].approved && atomicSuccess[1].approved);
+    ++g_checks;
+    assert(atomicCatalog.holdings("AT-A") == 1 &&
+           atomicCatalog.holdings("AT-B") == 1);
+    ++g_checks;
+    assert(atomicBudget.spent() == Money::of(20));
+
+    const Money spentBeforeFailure = atomicBudget.spent();
+    const int holdingABeforeFailure = atomicCatalog.holdings("AT-A");
+    const int holdingBBeforeFailure = atomicCatalog.holdings("AT-B");
+    const auto atomicFailure = atomicAcq.processBatch({
+        {"AT-B", 1, {}, 1},
+        {"MISSING", 1, {}, 10},
+        {"AT-A", 1, {}, 0}
+    }, true);
+    ++g_checks;
+    assert(atomicFailure.size() == 3);
+    ++g_checks;
+    assert(atomicFailure[0].resourceId == "MISSING" &&
+           atomicFailure[1].resourceId == "AT-B" &&
+           atomicFailure[2].resourceId == "AT-A");
+    ++g_checks;
+    assert(!atomicFailure[0].approved && !atomicFailure[1].approved &&
+           !atomicFailure[2].approved);
+    ++g_checks;
+    assert(atomicFailure[0].reason.find("not found") != std::string::npos);
+    ++g_checks;
+    assert(atomicBudget.spent() == spentBeforeFailure);
+    ++g_checks;
+    assert(atomicCatalog.holdings("AT-A") == holdingABeforeFailure &&
+           atomicCatalog.holdings("AT-B") == holdingBBeforeFailure);
+}
+
 static void testVendors() {
     Catalog catalog;
 
@@ -3399,6 +3519,7 @@ int main() {
     testDepartmentBudgets();
     testYearEndRollover();
     testAllOrNothingBatch();
+    testPriorityBatchOrdering();
     testVendors();
     testCatalogueSearchAndPersistence();
     testLending();
