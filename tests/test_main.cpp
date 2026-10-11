@@ -3366,6 +3366,22 @@ static void testInputHardening() {
         Budget b(Money::of(100));
         b.setQuota(ResourceCategory::Book, {1, Money::of(10), -2});
     }));
+    const auto invalidCategory = static_cast<ResourceCategory>(999);
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        Budget b(Money::of(100));
+        b.setQuota(invalidCategory, {1, Money::of(10)});
+    }));
+    Budget categoryBudget(Money::of(100));
+    ++g_checks;
+    assert(!categoryBudget.check(invalidCategory, 1, Money::of(1)).empty());
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        categoryBudget.commit(invalidCategory, 1, Money::of(1));
+    }));
+    ++g_checks;
+    assert(categoryBudget.spent() == Money::of(0));
+
 
     // Budgets must not combine or subtract unlike currencies.
     ++g_checks;
