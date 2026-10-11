@@ -69,6 +69,33 @@ The repository implements the following Q1–Q16 features:
 | Q15 | Currency-aware fixed-point `Money`; mixed-currency operations are rejected |
 | Q16 | Standard C++ `assert` tests, with assertion checks kept enabled in test builds |
 
+## Original starter README exercise coverage (1–19)
+
+The starter README numbers its extension exercises differently from the official assignment's Q1–Q16 table above. All 19 starter-README exercises are implemented in this branch.
+
+| Starter README exercise | Implemented behavior |
+|---|---|
+| 1 | Journal with ISSN, issue frequency, subscription term and print pricing |
+| 2 | EBook with authors, ISBN, supported format, DRM flag and inherited electronic pricing |
+| 3 | AudioBook and Thesis resource types; Thesis is free by default |
+| 4 | Magazine derives from Journal and adds postage for every issue in the full subscription term |
+| 5 | Hardcover surcharge of 20% |
+| 6 | Print bulk discount at 10+ copies; electronic seats beyond 50 cost half price |
+| 7 | Separate configurable print and electronic taxes; pre-tax and post-tax reporting |
+| 8 | Per-category distinct-title quotas |
+| 9 | Cancel approved orders with refunds, holdings reduction and preserved order history |
+| 10 | Independent department budgets and quotas |
+| 11 | Configurable budget rollover percentage |
+| 12 | Warnings when usage is strictly above 80% of unit or spending quota |
+| 13 | Optional all-or-nothing batch processing |
+| 14 | Stable descending priority order for batch requests; equal priorities keep input order |
+| 15 | Cheapest vendor offer selected and recorded |
+| 16 | Search by author, ISBN/ISSN and inclusive publication-year range |
+| 17 | Save/load catalogue with concrete derived types, holdings and currency data preserved |
+| 18 | Print borrowing/return and electronic sessions limited by held copies/licensed seats |
+| 19 | Currency-aware Money; arithmetic/comparisons across currencies are rejected |
+
+The tests exercise success and rejection paths, important thresholds, invalid input, overflow, persistence failures and state preservation after rejected operations. See `tests/test_main.cpp` for the executable cases.
 ## Pricing rules
 
 All costs use `Money` in integer minor units, avoiding floating-point currency arithmetic.
