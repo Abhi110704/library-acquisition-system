@@ -22,6 +22,7 @@ struct PurchaseRequest {
     std::string resourceId;
     int quantity;  // copies for print, seats for electronic
     std::string department = {};
+    int priority = 0;  // higher values are processed first; ties keep input order
 };
 
 struct VendorOffer {
