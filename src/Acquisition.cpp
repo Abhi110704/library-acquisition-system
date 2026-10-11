@@ -12,6 +12,7 @@
 #include "bookmgmt/Book.h"
 #include "bookmgmt/ElectronicResource.h"
 #include "bookmgmt/MT26009_Journal.h"
+#include "bookmgmt/MT26009_Magazine.h"
 
 namespace bookmgmt {
 
