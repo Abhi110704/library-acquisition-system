@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -380,6 +381,11 @@ static void testCatalog() {
         Money::of(1),
         "url"
     );
+
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)c.add(std::unique_ptr<Resource>{});
+    }));
 
     ++g_checks;
     assert(c.size() == 3);
@@ -3022,6 +3028,19 @@ static void testLending() {
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(lending.borrow("B14", "")); }));
     ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)lending.borrow("B14", " \t\n ");
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)lending.openSession("E14", " \t ");
+    }));
+    ++g_checks;
+    assert(lending.borrowedCopies("B14") == 0);
+    ++g_checks;
+    assert(lending.activeSessions("E14") == 0);
+
+    ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(lending.openSession("E14", "")); }));
 
     // Lending does not destroy ownership/licensed capacity.
@@ -3167,6 +3186,15 @@ static void testInputHardening() {
         (void)Money::of(maxMinor / 100 + 1);
     }));
 
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)Money::of(minMinor, 1);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Money::of(1, -1);
+    }));
+
     // Percentage calculation preserves currency, rounds down in minor units,
     // and rejects an invalid negative percentage.
     ++g_checks;
@@ -3265,6 +3293,28 @@ static void testInputHardening() {
                    1, static_cast<Binding>(999));
     }));
 
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)AudioBook("A-BLANK-NARRATOR", "Title", "  \t ", 60,
+                        "Publisher", 2024, Money::of(1),
+                        "https://example.com/audio");
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Thesis("T-BLANK-DEGREE", "Title", "University", " \t ",
+                     "Supervisor", "Publisher", 2024);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Thesis("T-BLANK-SUPERVISOR", "Title", "University", "MSc",
+                     " \n ", "Publisher", 2024);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Book("B-BAD-EDITION", "Title", {}, "ISBN", "Publisher", 2024,
+                   Money::of(1), 0);
+    }));
+
     // Adding holdings must be safe at the integer boundary and atomic on failure.
     Catalog holdingsCatalog;
     holdingsCatalog.emplace<Book>(
@@ -3285,6 +3335,26 @@ static void testInputHardening() {
     }));
     ++g_checks;
     assert(holdingsCatalog.holdings("H1") == std::numeric_limits<int>::max());
+
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Budget(Money::fromMinor(-1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        Budget b(Money::of(100));
+        b.setQuota(ResourceCategory::Book, {-1, Money::of(10)});
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        Budget b(Money::of(100));
+        b.setQuota(ResourceCategory::Book, {1, Money::fromMinor(-1)});
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        Budget b(Money::of(100));
+        b.setQuota(ResourceCategory::Book, {1, Money::of(10), -2});
+    }));
 
     // Budgets must not combine or subtract unlike currencies.
     ++g_checks;
@@ -3409,6 +3479,22 @@ static void testInputHardening() {
     Catalog emptyCatalog = Catalog::load(emptyCatalogInput);
     ++g_checks;
     assert(emptyCatalog.empty());
+    // Persisted enum/boolean and Magazine-specific metadata must be validated.
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        std::istringstream badEbook(
+            "CATALOG_V2 2 EBOOK \"E\" \"Title\" \"Publisher\" 2024 100 \"INR\" "
+            "\"ISBN\" \"https://example.com/e\" \"PDF\" 2 \"Perpetual\" "
+            "0 \"INR\" 0 \"Author\" 0");
+        (void)Catalog::load(badEbook);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        std::istringstream badMagazine(
+            "CATALOG_V2 2 MAGAZINE \"M\" \"Title\" \"Publisher\" 2024 100 \"INR\" "
+            "\"ISSN\" 12 1 -1 \"INR\" 0");
+        (void)Catalog::load(badMagazine);
+    }));
 }
 
 
