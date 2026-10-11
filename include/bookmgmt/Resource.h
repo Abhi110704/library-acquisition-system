@@ -19,6 +19,7 @@ enum class ResourceCategory {
     Book,
     ElectronicResource,
     Journal,
+    Magazine,
     EBook,
     AudioBook,
     Thesis
