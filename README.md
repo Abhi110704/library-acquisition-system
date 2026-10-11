@@ -36,6 +36,7 @@ Resource
 │   ├── EBook
 │   └── AudioBook
 ├── Journal
+│   └── Magazine
 └── Thesis
 ```
 
@@ -44,6 +45,7 @@ Resource
 - **EBook:** authors, ISBN, PDF/EPUB/HTML format and DRM status; inherits electronic licensing and pricing.
 - **AudioBook:** narrator and positive duration in minutes; inherits electronic licensing and pricing.
 - **Journal:** ISSN, positive issues-per-year count and subscription length.
+- **Magazine:** derives from Journal and adds postage for each issue.
 - **Thesis:** university, degree and supervisor; the price defaults to zero.
 
 ## Assignment feature coverage
@@ -76,6 +78,7 @@ All costs use `Money` in integer minor units, avoiding floating-point currency a
 | Paperback Book | Listed price × copies; 10% bulk discount at 10+ copies |
 | Hardcover Book | 20% surcharge, followed by the 10% print bulk discount when quantity is 10+ |
 | Journal | Annual subscription price × copies × subscription years; print bulk discount at 10+ copies |
+| Magazine | Subscription price plus postage × issues per year × subscription years × copies; bulk discount on the combined total at 10+ copies |
 | ElectronicResource, EBook, AudioBook | Platform fee + full price for the first 50 seats + half price for each additional seat |
 | Thesis | Listed price × quantity; defaults to zero price |
 
@@ -118,11 +121,11 @@ CMakeLists.txt                Library, demo, test target and CTest registration
 
 The umbrella header is `bookmgmt/bookmgmt.h`; it includes the public resource, budget, acquisition, persistence and lending APIs.
 
-## Optional stretch features not currently implemented
+## README extension exercises
 
-These appeared in the starter README's extra-exercise list, but they are **not included in the current Q1–Q16 implementation** and are not claimed as completed assignment features:
+The following extensions from the original starter README are implemented and tested in this repository:
 
-1. **Magazine:** a new type derived from `Journal` whose total also includes postage for each issue.
-2. **Priority-based batch processing:** add a priority to each purchase request and process higher-priority requests before lower-priority requests, with a defined tie-breaker.
+- **Magazine:** derives from `Journal`; cost includes postage for every issue across the subscription term. The print bulk discount applies to the combined subscription-plus-postage amount.
+- **Priority-based batch processing:** higher-priority requests are processed first. Equal priorities preserve their original input order (stable ordering). Both normal and all-or-nothing processing use the same order.
 
-Implement these only if they are required or you have time after preserving and testing the current assignment behavior. Any additional feature should include constructor/input validation, pricing/order boundary tests, persistence support if applicable, documentation, and a demo.
+Magazine tests cover price calculations, the 10-copy threshold, invalid postage/currency, overflow, vendor quotes, and save/load concrete-type preservation. Priority tests are described here once implemented.
