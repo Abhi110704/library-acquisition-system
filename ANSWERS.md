@@ -80,7 +80,7 @@ The test suite currently passes with:
 
 734/734 checks passed (assert-based tests; Debug and Release CI)
 
-The expanded suite also exercises arithmetic overflow, malformed currency codes, invalid metadata and enum values, negative budgets/quotas, null catalogue entries, whitespace-only patron IDs, invalid resource-category enum values, catalogue holdings limits, budget/vendor currency mismatches, currency-aware persistence, unsupported/truncated catalogue files, malformed saved booleans and Magazine postage, duplicate cancellation, bibliography/electronic-resource validation, and acquisition/batch overflow rejection. The exception expectation helper is also tested for the expected type, a different type, and no exception.
+The expanded suite also exercises arithmetic overflow (including percentage overflow), malformed currency codes, invalid metadata and enum values, whitespace-only vendor/department names, negative budgets/quotas, null catalogue entries, whitespace-only patron IDs, invalid resource-category enum values, catalogue holdings limits, budget/vendor currency mismatches, currency-aware persistence, unsupported/truncated/duplicate catalogue records, malformed saved booleans and Magazine postage, duplicate cancellation, bibliography/electronic-resource validation, and acquisition/batch overflow rejection. The exception expectation helper is also tested for the expected type, a different type, and no exception.
 
 ## Starter README Extension Exercises
 
