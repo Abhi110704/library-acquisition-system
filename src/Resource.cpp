@@ -23,6 +23,7 @@ const char* categoryName(ResourceCategory c) {
         case ResourceCategory::Book: return "Book";
         case ResourceCategory::ElectronicResource: return "ElectronicResource";
         case ResourceCategory::Journal: return "Journal";
+        case ResourceCategory::Magazine: return "Magazine";
         case ResourceCategory::EBook: return "EBook";
         case ResourceCategory::AudioBook: return "AudioBook";
         case ResourceCategory::Thesis: return "Thesis";
