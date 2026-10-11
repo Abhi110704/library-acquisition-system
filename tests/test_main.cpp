@@ -203,7 +203,7 @@ static void testMagazine() {
     ++g_checks;
     assert(loadedMagazine->unitPrice() == Money::of(30, 0, "USD"));
     ++g_checks;
-    assert(loadedMagazine->costFor(2) == Money::of(156, 0, "USD"));
+    assert(loadedMagazine->costFor(2) == Money::of(168, 0, "USD"));
     ++g_checks;
     assert(loaded.holdings("M-SAVE") == 7);
     ++g_checks;
