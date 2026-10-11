@@ -93,6 +93,11 @@ int main() {
         "J001", "Nature", "0028-0836", 52,
         "Springer Nature", 2026, Money::of(900), 1);
 
+    // README Extension Exercise 4: subscription plus postage for every issue.
+    catalog.emplace<Magazine>(
+        "M001", "Science Monthly", "2049-3630", 12,
+        "Example Magazine Press", 2026, Money::of(300), Money::of(5), 1);
+
     std::cout << "=== Catalog ===\n";
 
     for (const Resource* r : catalog.all()) {
@@ -104,6 +109,9 @@ int main() {
 
     std::cout << "\n=== Details of J001 ===\n"
               << catalog.get("J001");
+
+    std::cout << "\n=== Details of M001 ===\n"
+              << catalog.get("M001");
 
     std::cout << "\n=== Details of E001 ===\n"
               << catalog.get("E001");
@@ -178,6 +186,10 @@ int main() {
     std::cout << "2 copies of J001          = "
               << acq.quote("J001", 2)
               << "  (pre-tax, 1-year subscription)\n";
+
+    std::cout << "2 copies of M001          = "
+              << acq.quote("M001", 2)
+              << "  (subscription plus postage for every issue)\n";
 
     std::cout << "10 copies of J001         = "
               << acq.quote("J001", 10)
@@ -699,6 +711,8 @@ int main() {
               << categoryName(loadedCatalog.get("E001").category()) << "\n";
     std::cout << "Loaded J001 type: "
               << categoryName(loadedCatalog.get("J001").category()) << "\n";
+    std::cout << "Loaded M001 type: "
+              << categoryName(loadedCatalog.get("M001").category()) << "\n";
     std::cout << "Loaded A001 type: "
               << categoryName(loadedCatalog.get("A001").category()) << "\n";
     std::cout << "Loaded T001 type: "
