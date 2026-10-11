@@ -23,6 +23,14 @@ Magazine::Magazine(std::string id, std::string title, std::string issn,
     }
 }
 
+Magazine::Magazine(std::string id, std::string title, std::string issn,
+                   int issuesPerYear, std::string publisher, int year,
+                   Money annualSubscriptionPrice, int subscriptionYears,
+                   Money postagePerIssue)
+    : Magazine(std::move(id), std::move(title), std::move(issn), issuesPerYear,
+               std::move(publisher), year, annualSubscriptionPrice,
+               postagePerIssue, subscriptionYears) {}
+
 Money Magazine::costFor(int copies) const {
     requirePositive(copies);
 
