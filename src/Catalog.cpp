@@ -19,6 +19,7 @@
 #include "bookmgmt/ElectronicResource.h"
 #include "bookmgmt/Exceptions.h"
 #include "bookmgmt/MT26009_Journal.h"
+#include "bookmgmt/MT26009_Magazine.h"
 #include "bookmgmt/MT26009_Thesis.h"
 
 namespace bookmgmt {
