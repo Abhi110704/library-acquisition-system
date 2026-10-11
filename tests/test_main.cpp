@@ -3380,6 +3380,11 @@ static void testInputHardening() {
         categoryBudget.commit(invalidCategory, 1, Money::of(1));
     }));
     ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        categoryBudget.removeQuota(invalidCategory);
+    }));
+
+    ++g_checks;
     assert(categoryBudget.spent() == Money::of(0));
 
 
