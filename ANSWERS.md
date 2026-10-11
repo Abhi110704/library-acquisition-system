@@ -80,4 +80,10 @@ The test suite currently passes with:
 
 653/653 checks passed (assert-based tests; Debug and Release CI)
 
-The expanded suite also exercises arithmetic overflow, malformed currency codes, invalid metadata and enum values, catalogue holdings limits, budget/vendor currency mismatches, currency-aware persistence, unsupported/truncated catalogue files, duplicate cancellation, bibliography/electronic-resource validation, and acquisition/batch overflow rejection. The exception expectation helper is also tested for the expected type, a different type, and no exception. Optional starter-README ideas such as `Magazine` and priority-based batch ordering are not claimed as implemented.
+The expanded suite also exercises arithmetic overflow, malformed currency codes, invalid metadata and enum values, catalogue holdings limits, budget/vendor currency mismatches, currency-aware persistence, unsupported/truncated catalogue files, duplicate cancellation, bibliography/electronic-resource validation, and acquisition/batch overflow rejection. The exception expectation helper is also tested for the expected type, a different type, and no exception.
+
+## Starter README Extension Exercises
+
+**Magazine:** implemented as a subclass of Journal. Its total includes the subscription price and per-issue postage over the subscription term. The print bulk discount applies to the combined total. Tests cover boundary quantities, invalid postage/currency, overflow, vendor quotes, and save/load concrete-type preservation.
+
+**Priority-based batch processing:** implemented in the next feature step; requests will process in descending priority while preserving input order for equal priorities.
