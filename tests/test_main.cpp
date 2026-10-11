@@ -150,6 +150,17 @@ static void testMagazine() {
     ++g_checks;
     assert(boundary.costFor(10) == Money::of(900));
 
+    // Alternate constructor signature keeps subscription years before postage.
+    Magazine alternateOrder(
+        "M-ALT", "Alternate Constructor", "5678-9016", 4, "Publisher",
+        2026, Money::of(10), 2, Money::of(1));
+    ++g_checks;
+    assert(alternateOrder.subscriptionYears() == 2);
+    ++g_checks;
+    assert(alternateOrder.postagePerIssue() == Money::of(1));
+    ++g_checks;
+    assert(alternateOrder.costFor(1) == Money::of(28));
+
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([]() {
         (void)Magazine("M-NEG", "Invalid Magazine", "5678-9012",
