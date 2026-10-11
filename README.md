@@ -6,6 +6,8 @@
 
 A dependency-free library-acquisition system that models print and electronic resources, pricing rules, budgets and quotas, order history, catalogue persistence, lending, and currency-safe money calculations.
 
+**Numbering note:** in the official assignment PDF, Q4 is hardcover pricing. In the original starter README, Exercise 4 is Magazine. These are different numbering systems, and both features are implemented and tested here.
+
 ## Build and run
 
 Use a Debug build so tests always execute their assertions:
