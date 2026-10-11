@@ -176,6 +176,14 @@ Money AcquisitionManager::costForVendorPrice(
         if (book && book->binding() == Binding::Hardcover) {
             total += total.percentOf(20);
         }
+    } else if (resource.category() == ResourceCategory::Magazine) {
+        const auto* magazine = dynamic_cast<const Magazine*>(&resource);
+        if (magazine) {
+            total *= magazine->subscriptionYears();
+            total += magazine->postagePerIssue() *
+                     magazine->issuesPerYear() *
+                     magazine->subscriptionYears() * quantity;
+        }
     } else if (resource.category() == ResourceCategory::Journal) {
         const auto* journal = dynamic_cast<const Journal*>(&resource);
         if (journal) {
@@ -183,7 +191,7 @@ Money AcquisitionManager::costForVendorPrice(
         }
     }
 
-    // Q5: print items receive 10% off for 10 or more copies.
+    // Apply bulk discount to the full print cost including Magazine postage.
     if (quantity >= 10) {
         total = total.percentOf(90);
     }
