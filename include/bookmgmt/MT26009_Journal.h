@@ -24,6 +24,9 @@ public:
     Money costFor(int copies) const override;
 
 protected:
+    // Subscription price before bulk discount, so derived types can add fees
+    // and apply the discount to the complete amount.
+    Money subscriptionCostBeforeBulkDiscount(int copies) const;
     void printDetails(std::ostream& os) const override;
 
 private:
