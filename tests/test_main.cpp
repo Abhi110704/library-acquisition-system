@@ -126,6 +126,11 @@ static void testMagazine() {
         (void)magazine.costFor(0);
     }));
 
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)magazine.costFor(-1);
+    }));
+
     Magazine twoYears(
         "M2", "Quarterly Review", "2345-6789", 4, "Review Press",
         2025, Money::of(50), Money::of(3), 2);
@@ -1804,9 +1809,13 @@ static void testDepartmentBudgets() {
     // Empty department name is invalid for departmentBudget().
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(acq.departmentBudget("")); }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() { (void)(acq.departmentBudget(" \t ")); }));
 
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(acq.setDepartmentBudget("", Budget(Money::of(100)))); }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() { (void)(acq.setDepartmentBudget(" \n ", Budget(Money::of(100)))); }));
 
     // ------------------------------------------------------------
     // Q8 + Q9 interaction:
@@ -2165,6 +2174,8 @@ static void testVendors() {
     // Invalid vendor input is rejected.
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(acq.addVendor("VB1", "", Money::of(10))); }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() { (void)(acq.addVendor("VB1", " \t ", Money::of(10))); }));
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(acq.addVendor("VB1", "Wrong Currency", Money::of(10, 0, "USD"))); }));
 
@@ -3215,6 +3226,11 @@ static void testInputHardening() {
         (void)Money::of(1).percentOf(-1);
     }));
 
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)Money::fromMinor(maxMinor).percentOf(std::numeric_limits<int>::max());
+    }));
+
     // Currency codes must be exactly three uppercase ASCII letters.
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() {
@@ -3506,6 +3522,19 @@ static void testInputHardening() {
     assert(throwsExpected<std::invalid_argument>([]() {
         std::istringstream truncated("BOOK \"B\" \"Title\"");
         (void)Catalog::load(truncated);
+    }));
+    ++g_checks;
+    assert(throwsExpected<DuplicateIdError>([]() {
+        std::istringstream duplicateIds(
+            "BOOK \"DUP\" \"First\" \"Publisher\" 2024 100 \"ISBN-1\" 1 Paperback 1 \"A\" 0 "
+            "BOOK \"DUP\" \"Second\" \"Publisher\" 2024 100 \"ISBN-2\" 1 Paperback 1 \"A\" 0");
+        (void)Catalog::load(duplicateIds);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        std::istringstream truncatedMagazine(
+            "CATALOG_V2 2 MAGAZINE \"M\" \"Title\" \"Publisher\" 2024 100 \"INR\" \"ISSN\" 12");
+        (void)Catalog::load(truncatedMagazine);
     }));
     std::istringstream emptyCatalogInput("");
     Catalog emptyCatalog = Catalog::load(emptyCatalogInput);

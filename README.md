@@ -6,6 +6,8 @@
 
 A dependency-free library-acquisition system that models print and electronic resources, pricing rules, budgets and quotas, order history, catalogue persistence, lending, and currency-safe money calculations.
 
+**Numbering note:** in the official assignment PDF, Q4 is hardcover pricing. In the original starter README, Exercise 4 is Magazine. These are different numbering systems, and both features are implemented and tested here.
+
 ## Build and run
 
 Use a Debug build so tests always execute their assertions:
@@ -25,7 +27,7 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude src/*.cpp examples/demo.cpp -o
 ./demo
 ```
 
-The test program prints the number of assertion checks passed. GitHub Actions builds the project in Debug mode and runs the same test target.
+The test program prints the number of assertion checks passed. GitHub Actions builds and tests both Debug and Release configurations; the test source keeps standard assertions active in Release builds.
 
 ## Implemented resource types
 
@@ -95,7 +97,7 @@ The starter README numbers its extension exercises differently from the official
 | 18 | Print borrowing/return and electronic sessions limited by held copies/licensed seats |
 | 19 | Currency-aware Money; arithmetic/comparisons across currencies are rejected |
 
-The tests exercise success and rejection paths, important thresholds, invalid input, overflow, persistence failures and state preservation after rejected operations. See `tests/test_main.cpp` for the executable cases.
+The tests exercise success and rejection paths, important thresholds, blank and whitespace-only input, invalid enum values, arithmetic and holdings overflow, malformed/duplicate persistence records, and state preservation after rejected operations. See `tests/test_main.cpp` for the executable cases.
 ## Pricing rules
 
 All costs use `Money` in integer minor units, avoiding floating-point currency arithmetic.
@@ -155,4 +157,4 @@ The following extensions from the original starter README are implemented and te
 - **Magazine:** derives from `Journal`; cost includes postage for every issue across the subscription term. The print bulk discount applies to the combined subscription-plus-postage amount.
 - **Priority-based batch processing:** higher-priority requests are processed first. Equal priorities preserve their original input order (stable ordering). Both normal and all-or-nothing processing use the same order.
 
-Magazine tests cover price calculations, the 10-copy threshold, invalid postage/currency, overflow, vendor quotes, and save/load concrete-type preservation. Priority tests are described here once implemented.
+Magazine tests cover price calculations, zero/negative quantities, the 10-copy threshold, invalid postage/currency, overflow, vendor quotes, and save/load concrete-type preservation. Priority tests cover extreme integer priorities, stable ties, scarce-budget outcomes, and atomic success/failure without partial state changes.
