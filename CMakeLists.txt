@@ -11,6 +11,7 @@ add_library(bookmgmt
     src/Book.cpp
     src/ElectronicResource.cpp
     src/MT26009_Journal.cpp
+    src/MT26009_Magazine.cpp
     src/Budget.cpp
     src/Catalog.cpp
     src/Acquisition.cpp

@@ -1,6 +1,7 @@
 // MT26009 - Abhiyanshu Anand
 #include "bookmgmt/MT26009_Lending.h"
 
+#include <cctype>
 #include <stdexcept>
 #include <string>
 
@@ -16,11 +17,18 @@ bool isElectronicResource(const Resource& r) {
     return r.isDigital();
 }
 
+bool isBlank(const std::string& value) {
+    for (unsigned char ch : value) {
+        if (!std::isspace(ch)) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 void LendingManager::requirePatron(const std::string& patronId) {
-    if (patronId.empty()) {
-        throw std::invalid_argument("patron id cannot be empty");
+    if (isBlank(patronId)) {
+        throw std::invalid_argument("patron id cannot be empty or whitespace");
     }
 }
 

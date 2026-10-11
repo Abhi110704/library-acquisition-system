@@ -1,5 +1,6 @@
 #include "bookmgmt/Acquisition.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <iomanip>
@@ -12,6 +13,7 @@
 #include "bookmgmt/Book.h"
 #include "bookmgmt/ElectronicResource.h"
 #include "bookmgmt/MT26009_Journal.h"
+#include "bookmgmt/MT26009_Magazine.h"
 
 namespace bookmgmt {
 
@@ -175,6 +177,14 @@ Money AcquisitionManager::costForVendorPrice(
         if (book && book->binding() == Binding::Hardcover) {
             total += total.percentOf(20);
         }
+    } else if (resource.category() == ResourceCategory::Magazine) {
+        const auto* magazine = dynamic_cast<const Magazine*>(&resource);
+        if (magazine) {
+            total *= magazine->subscriptionYears();
+            total += magazine->postagePerIssue() *
+                     magazine->issuesPerYear() *
+                     magazine->subscriptionYears() * quantity;
+        }
     } else if (resource.category() == ResourceCategory::Journal) {
         const auto* journal = dynamic_cast<const Journal*>(&resource);
         if (journal) {
@@ -182,7 +192,7 @@ Money AcquisitionManager::costForVendorPrice(
         }
     }
 
-    // Q5: print items receive 10% off for 10 or more copies.
+    // Apply bulk discount to the full print cost including Magazine postage.
     if (quantity >= 10) {
         total = total.percentOf(90);
     }
@@ -511,11 +521,20 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
     const std::vector<PurchaseRequest>& reqs,
     bool allOrNothing) {
 
+    // Copy and stably sort requests by descending priority. Every batch mode
+    // uses this same order for validation, simulated commits, results, and history.
+    std::vector<PurchaseRequest> orderedRequests = reqs;
+    std::stable_sort(
+        orderedRequests.begin(), orderedRequests.end(),
+        [](const PurchaseRequest& left, const PurchaseRequest& right) {
+            return left.priority > right.priority;
+        });
+
     std::vector<PurchaseRecord> results;
-    results.reserve(reqs.size());
+    results.reserve(orderedRequests.size());
 
     if (!allOrNothing) {
-        for (const auto& req : reqs) {
+        for (const auto& req : orderedRequests) {
             const Resource* r = catalog_.find(req.resourceId);
             Money preTaxCost;
             Money tax;
@@ -570,19 +589,19 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
         return results;
     }
 
-    if (reqs.empty()) {
+    if (orderedRequests.empty()) {
         return results;
     }
 
     // Q11: validate all named departments before budget simulation.  This
     // makes a missing department an immediate batch-level failure even when
     // an earlier request would also fail for a budget-related reason.
-    for (std::size_t i = 0; i < reqs.size(); ++i) {
-        const auto& req = reqs[i];
+    for (std::size_t i = 0; i < orderedRequests.size(); ++i) {
+        const auto& req = orderedRequests[i];
         if (!req.department.empty() &&
             departmentBudgets_.find(req.department) == departmentBudgets_.end()) {
-            for (std::size_t j = 0; j < reqs.size(); ++j) {
-                const auto& rejected = reqs[j];
+            for (std::size_t j = 0; j < orderedRequests.size(); ++j) {
+                const auto& rejected = orderedRequests[j];
                 const Resource* r = catalog_.find(rejected.resourceId);
                 Money preTaxCost;
                 Money tax;
@@ -637,12 +656,12 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
     Budget simulatedDefault = budget_;
     std::map<std::string, Budget> simulatedDepartments = departmentBudgets_;
 
-    std::size_t failureIndex = reqs.size();
+    std::size_t failureIndex = orderedRequests.size();
     std::string failureReason;
     std::map<std::string, std::int64_t> projectedHoldings;
 
-    for (std::size_t i = 0; i < reqs.size(); ++i) {
-        const auto& req = reqs[i];
+    for (std::size_t i = 0; i < orderedRequests.size(); ++i) {
+        const auto& req = orderedRequests[i];
         const Resource* r = catalog_.find(req.resourceId);
 
         if (!r) {
@@ -720,9 +739,9 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
     // underlying failure is preserved on the request that caused the
     // preflight to fail; the other requests explain that the whole batch was
     // aborted. No real budget or catalogue holdings have been changed here.
-    if (failureIndex != reqs.size()) {
-        for (std::size_t i = 0; i < reqs.size(); ++i) {
-            const auto& req = reqs[i];
+    if (failureIndex != orderedRequests.size()) {
+        for (std::size_t i = 0; i < orderedRequests.size(); ++i) {
+            const auto& req = orderedRequests[i];
             const Resource* r = catalog_.find(req.resourceId);
             Money preTaxCost;
             Money tax;
@@ -773,7 +792,7 @@ std::vector<PurchaseRecord> AcquisitionManager::processBatch(
     // Preflight succeeded, so the real execution should also succeed. At
     // this point we can use the existing purchase paths so the normal budget,
     // holdings and history logic remains in one place.
-    for (const auto& req : reqs) {
+    for (const auto& req : orderedRequests) {
         results.push_back(
             purchase(req.department, req.resourceId, req.quantity)
         );

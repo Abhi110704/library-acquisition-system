@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -95,6 +96,156 @@ static void testJournal() {
 
     ++g_checks;
     assert(b.quotaFor(ResourceCategory::Journal).has_value());
+}
+
+static void testMagazine() {
+    Magazine magazine(
+        "M1", "Science Monthly", "1234-5678", 12, "Example Press",
+        2026, Money::of(100), Money::of(2), 1);
+
+    ++g_checks;
+    assert(magazine.category() == ResourceCategory::Magazine);
+    ++g_checks;
+    assert(!magazine.isDigital());
+    ++g_checks;
+    assert(magazine.issn() == "1234-5678");
+    ++g_checks;
+    assert(magazine.issuesPerYear() == 12);
+    ++g_checks;
+    assert(magazine.subscriptionYears() == 1);
+    ++g_checks;
+    assert(magazine.postagePerIssue() == Money::of(2));
+
+    // One copy costs 100 subscription + 12 issues x 2 postage = 124.
+    ++g_checks;
+    assert(magazine.costFor(1) == Money::of(124));
+    ++g_checks;
+    assert(magazine.costFor(2) == Money::of(248));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)magazine.costFor(0);
+    }));
+
+    Magazine twoYears(
+        "M2", "Quarterly Review", "2345-6789", 4, "Review Press",
+        2025, Money::of(50), Money::of(3), 2);
+    // Per copy: 50 x 2 + 3 x 4 issues x 2 years = 124.
+    ++g_checks;
+    assert(twoYears.costFor(3) == Money::of(372));
+
+    Magazine bulk(
+        "M3", "Bulk Magazine", "3456-7890", 4, "Bulk Press",
+        2025, Money::of(20), Money::of(1), 1);
+    // 9 copies cost 216; 10 copies cost (200 + 40) x 90% = 216.
+    ++g_checks;
+    assert(bulk.costFor(9) == Money::of(216));
+    ++g_checks;
+    assert(bulk.costFor(10) == Money::of(216));
+
+    Magazine boundary(
+        "M4", "Bulk Boundary", "4567-8901", 1, "Boundary Press",
+        2025, Money::of(100), Money::of(0), 1);
+    ++g_checks;
+    assert(boundary.costFor(9) == Money::of(900));
+    ++g_checks;
+    assert(boundary.costFor(10) == Money::of(900));
+
+    // Alternate constructor signature keeps subscription years before postage.
+    Magazine alternateOrder(
+        "M-ALT", "Alternate Constructor", "5678-9016", 4, "Publisher",
+        2026, Money::of(10), 2, Money::of(1));
+    ++g_checks;
+    assert(alternateOrder.subscriptionYears() == 2);
+    ++g_checks;
+    assert(alternateOrder.postagePerIssue() == Money::of(1));
+    ++g_checks;
+    assert(alternateOrder.costFor(1) == Money::of(28));
+
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Magazine("M-NEG", "Invalid Magazine", "5678-9012",
+                       12, "Publisher", 2026, Money::of(10),
+                       Money::fromMinor(-1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Magazine("M-CURRENCY", "Invalid Magazine", "5678-9013",
+                       12, "Publisher", 2026, Money::of(10, 0, "USD"),
+                       Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Magazine("M-ISSUES", "Invalid Magazine", "5678-9014",
+                       0, "Publisher", 2026, Money::of(10), Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Magazine("M-YEARS", "Invalid Magazine", "5678-9015",
+                       12, "Publisher", 2026, Money::of(10), Money::of(1), 0);
+    }));
+
+    std::ostringstream details;
+    details << magazine;
+    ++g_checks;
+    assert(details.str().find("postage per issue: 2.00") != std::string::npos);
+    const Resource& resource = magazine;
+    ++g_checks;
+    assert(resource.costFor(1) == Money::of(124));
+
+    Catalog catalog;
+    catalog.emplace<Magazine>(
+        "M-SAVE", "Persisted Magazine", "6789-0123", 6, "Catalog Press",
+        2026, Money::of(30, 0, "USD"), Money::of(2, 0, "USD"), 2);
+    catalog.addHoldings("M-SAVE", 7);
+    catalog.emplace<Journal>(
+        "J-SAVE", "Persisted Journal", "7890-1234", 12, "Catalog Press",
+        2026, Money::of(25), 1);
+    std::ostringstream saved;
+    catalog.save(saved);
+    ++g_checks;
+    assert(saved.str().find("MAGAZINE") != std::string::npos);
+    std::istringstream input(saved.str());
+    Catalog loaded = Catalog::load(input);
+    const auto* loadedMagazine =
+        dynamic_cast<const Magazine*>(loaded.find("M-SAVE"));
+    ++g_checks;
+    assert(loadedMagazine != nullptr);
+    ++g_checks;
+    assert(loadedMagazine->postagePerIssue() == Money::of(2, 0, "USD"));
+    ++g_checks;
+    assert(loadedMagazine->unitPrice() == Money::of(30, 0, "USD"));
+    ++g_checks;
+    assert(loadedMagazine->costFor(2) == Money::of(168, 0, "USD"));
+    ++g_checks;
+    assert(loaded.holdings("M-SAVE") == 7);
+    ++g_checks;
+    assert(loaded.find("J-SAVE") != nullptr);
+    ++g_checks;
+    assert(dynamic_cast<const Magazine*>(loaded.find("J-SAVE")) == nullptr);
+
+    // Vendor quotes replace the subscription unit price, but retain postage
+    // and the discount on the combined cost.
+    Catalog vendorCatalog;
+    vendorCatalog.emplace<Magazine>(
+        "VM", "Vendor Magazine", "8901-2345", 12, "Publisher",
+        2026, Money::of(100), Money::of(2), 1);
+    Budget vendorBudget(Money::of(10000));
+    AcquisitionManager acquisitions(vendorCatalog, vendorBudget);
+    acquisitions.addVendor("VM", "Cheaper Vendor", Money::of(80));
+    ++g_checks;
+    assert(acquisitions.quote("VM", 2) == Money::of(208));
+    ++g_checks;
+    assert(acquisitions.quote("VM", 10) == Money::of(936));
+
+    // Extreme products must fail through checked Money arithmetic.
+    Magazine overflowMagazine(
+        "M-OVERFLOW", "Overflow Magazine", "9012-3456",
+        std::numeric_limits<int>::max(), "Publisher", 2026,
+        Money::of(0), Money::fromMinor(1), std::numeric_limits<int>::max());
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)overflowMagazine.costFor(std::numeric_limits<int>::max());
+    }));
 }
 
 static void testMoney() {
@@ -241,6 +392,11 @@ static void testCatalog() {
         Money::of(1),
         "url"
     );
+
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)c.add(std::unique_ptr<Resource>{});
+    }));
 
     ++g_checks;
     assert(c.size() == 3);
@@ -1722,6 +1878,126 @@ static void testDepartmentBudgets() {
 }
 
 
+static void testPriorityBatchOrdering() {
+    Catalog catalog;
+    catalog.emplace<Book>("LOW", "Low Priority", std::vector<std::string>{"A"},
+                          "ISBN-LOW", "Publisher", 2025, Money::of(70));
+    catalog.emplace<Book>("TIE1", "Tie One", std::vector<std::string>{"A"},
+                          "ISBN-TIE1", "Publisher", 2025, Money::of(5));
+    catalog.emplace<Book>("HIGH", "High Priority", std::vector<std::string>{"A"},
+                          "ISBN-HIGH", "Publisher", 2025, Money::of(70));
+    catalog.emplace<Book>("TIE2", "Tie Two", std::vector<std::string>{"A"},
+                          "ISBN-TIE2", "Publisher", 2025, Money::of(5));
+
+    Budget budget(Money::of(10000));
+    AcquisitionManager acq(catalog, budget);
+    const auto results = acq.processBatch({
+        {"LOW", 1, {}, std::numeric_limits<int>::min()},
+        {"TIE1", 1, {}, 0},
+        {"HIGH", 1, {}, std::numeric_limits<int>::max()},
+        {"TIE2", 1, {}, 0}
+    });
+
+    ++g_checks;
+    assert(results.size() == 4);
+    ++g_checks;
+    assert(results[0].resourceId == "HIGH");
+    ++g_checks;
+    assert(results[1].resourceId == "TIE1");
+    ++g_checks;
+    assert(results[2].resourceId == "TIE2");
+    ++g_checks;
+    assert(results[3].resourceId == "LOW");
+    ++g_checks;
+    assert(results[0].orderNo < results[1].orderNo &&
+           results[1].orderNo < results[2].orderNo &&
+           results[2].orderNo < results[3].orderNo);
+    ++g_checks;
+    assert(results[0].approved && results[1].approved &&
+           results[2].approved && results[3].approved);
+    ++g_checks;
+    assert(acq.history()[0].resourceId == "HIGH" &&
+           acq.history()[1].resourceId == "TIE1" &&
+           acq.history()[2].resourceId == "TIE2" &&
+           acq.history()[3].resourceId == "LOW");
+
+    // Priority changes who gets a scarce budget: the high-priority request
+    // must be considered first even when it appears later in the input list.
+    Catalog scarceCatalog;
+    scarceCatalog.emplace<Book>("SC-LOW", "Scarce Low", std::vector<std::string>{"A"},
+                                "ISBN-SC-LOW", "Publisher", 2025, Money::of(70));
+    scarceCatalog.emplace<Book>("SC-HIGH", "Scarce High", std::vector<std::string>{"A"},
+                                "ISBN-SC-HIGH", "Publisher", 2025, Money::of(70));
+    Budget scarceBudget(Money::of(100));
+    AcquisitionManager scarceAcq(scarceCatalog, scarceBudget);
+    const auto scarce = scarceAcq.processBatch({
+        {"SC-LOW", 1, {}, -1},
+        {"SC-HIGH", 1, {}, 100}
+    });
+    ++g_checks;
+    assert(scarce.size() == 2);
+    ++g_checks;
+    assert(scarce[0].resourceId == "SC-HIGH" && scarce[0].approved);
+    ++g_checks;
+    assert(scarce[1].resourceId == "SC-LOW" && !scarce[1].approved);
+    ++g_checks;
+    assert(scarceCatalog.holdings("SC-HIGH") == 1);
+    ++g_checks;
+    assert(scarceCatalog.holdings("SC-LOW") == 0);
+    ++g_checks;
+    assert(scarceBudget.spent() == Money::of(70));
+
+    // The atomic path must use the same order for simulation and execution.
+    Catalog atomicCatalog;
+    atomicCatalog.emplace<Book>("AT-A", "Atomic A", std::vector<std::string>{"A"},
+                                "ISBN-AT-A", "Publisher", 2025, Money::of(10));
+    atomicCatalog.emplace<Book>("AT-B", "Atomic B", std::vector<std::string>{"A"},
+                                "ISBN-AT-B", "Publisher", 2025, Money::of(10));
+    Budget atomicBudget(Money::of(100));
+    AcquisitionManager atomicAcq(atomicCatalog, atomicBudget);
+    const auto atomicSuccess = atomicAcq.processBatch({
+        {"AT-B", 1, {}, -5},
+        {"AT-A", 1, {}, 5}
+    }, true);
+    ++g_checks;
+    assert(atomicSuccess.size() == 2);
+    ++g_checks;
+    assert(atomicSuccess[0].resourceId == "AT-A" &&
+           atomicSuccess[1].resourceId == "AT-B");
+    ++g_checks;
+    assert(atomicSuccess[0].approved && atomicSuccess[1].approved);
+    ++g_checks;
+    assert(atomicCatalog.holdings("AT-A") == 1 &&
+           atomicCatalog.holdings("AT-B") == 1);
+    ++g_checks;
+    assert(atomicBudget.spent() == Money::of(20));
+
+    const Money spentBeforeFailure = atomicBudget.spent();
+    const int holdingABeforeFailure = atomicCatalog.holdings("AT-A");
+    const int holdingBBeforeFailure = atomicCatalog.holdings("AT-B");
+    const auto atomicFailure = atomicAcq.processBatch({
+        {"AT-B", 1, {}, 1},
+        {"MISSING", 1, {}, 10},
+        {"AT-A", 1, {}, 0}
+    }, true);
+    ++g_checks;
+    assert(atomicFailure.size() == 3);
+    ++g_checks;
+    assert(atomicFailure[0].resourceId == "MISSING" &&
+           atomicFailure[1].resourceId == "AT-B" &&
+           atomicFailure[2].resourceId == "AT-A");
+    ++g_checks;
+    assert(!atomicFailure[0].approved && !atomicFailure[1].approved &&
+           !atomicFailure[2].approved);
+    ++g_checks;
+    assert(atomicFailure[0].reason.find("not found") != std::string::npos);
+    ++g_checks;
+    assert(atomicBudget.spent() == spentBeforeFailure);
+    ++g_checks;
+    assert(atomicCatalog.holdings("AT-A") == holdingABeforeFailure &&
+           atomicCatalog.holdings("AT-B") == holdingBBeforeFailure);
+}
+
 static void testVendors() {
     Catalog catalog;
 
@@ -2763,6 +3039,19 @@ static void testLending() {
     ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(lending.borrow("B14", "")); }));
     ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)lending.borrow("B14", " \t\n ");
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        (void)lending.openSession("E14", " \t ");
+    }));
+    ++g_checks;
+    assert(lending.borrowedCopies("B14") == 0);
+    ++g_checks;
+    assert(lending.activeSessions("E14") == 0);
+
+    ++g_checks;
     assert(throwsExpected<std::invalid_argument>([&]() { (void)(lending.openSession("E14", "")); }));
 
     // Lending does not destroy ownership/licensed capacity.
@@ -2908,6 +3197,15 @@ static void testInputHardening() {
         (void)Money::of(maxMinor / 100 + 1);
     }));
 
+    ++g_checks;
+    assert(throwsExpected<std::overflow_error>([&]() {
+        (void)Money::of(minMinor, 1);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Money::of(1, -1);
+    }));
+
     // Percentage calculation preserves currency, rounds down in minor units,
     // and rejects an invalid negative percentage.
     ++g_checks;
@@ -3006,6 +3304,28 @@ static void testInputHardening() {
                    1, static_cast<Binding>(999));
     }));
 
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)AudioBook("A-BLANK-NARRATOR", "Title", "  \t ", 60,
+                        "Publisher", 2024, Money::of(1),
+                        "https://example.com/audio");
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Thesis("T-BLANK-DEGREE", "Title", "University", " \t ",
+                     "Supervisor", "Publisher", 2024);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Thesis("T-BLANK-SUPERVISOR", "Title", "University", "MSc",
+                     " \n ", "Publisher", 2024);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Book("B-BAD-EDITION", "Title", {}, "ISBN", "Publisher", 2024,
+                   Money::of(1), 0);
+    }));
+
     // Adding holdings must be safe at the integer boundary and atomic on failure.
     Catalog holdingsCatalog;
     holdingsCatalog.emplace<Book>(
@@ -3026,6 +3346,47 @@ static void testInputHardening() {
     }));
     ++g_checks;
     assert(holdingsCatalog.holdings("H1") == std::numeric_limits<int>::max());
+
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        (void)Budget(Money::fromMinor(-1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        Budget b(Money::of(100));
+        b.setQuota(ResourceCategory::Book, {-1, Money::of(10)});
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        Budget b(Money::of(100));
+        b.setQuota(ResourceCategory::Book, {1, Money::fromMinor(-1)});
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        Budget b(Money::of(100));
+        b.setQuota(ResourceCategory::Book, {1, Money::of(10), -2});
+    }));
+    const auto invalidCategory = static_cast<ResourceCategory>(999);
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        Budget b(Money::of(100));
+        b.setQuota(invalidCategory, {1, Money::of(10)});
+    }));
+    Budget categoryBudget(Money::of(100));
+    ++g_checks;
+    assert(!categoryBudget.check(invalidCategory, 1, Money::of(1)).empty());
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        categoryBudget.commit(invalidCategory, 1, Money::of(1));
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([&]() {
+        categoryBudget.removeQuota(invalidCategory);
+    }));
+
+    ++g_checks;
+    assert(categoryBudget.spent() == Money::of(0));
+
 
     // Budgets must not combine or subtract unlike currencies.
     ++g_checks;
@@ -3150,6 +3511,22 @@ static void testInputHardening() {
     Catalog emptyCatalog = Catalog::load(emptyCatalogInput);
     ++g_checks;
     assert(emptyCatalog.empty());
+    // Persisted enum/boolean and Magazine-specific metadata must be validated.
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        std::istringstream badEbook(
+            "CATALOG_V2 2 EBOOK \"E\" \"Title\" \"Publisher\" 2024 100 \"INR\" "
+            "\"ISBN\" \"https://example.com/e\" \"PDF\" 2 \"Perpetual\" "
+            "0 \"INR\" 0 \"Author\" 0");
+        (void)Catalog::load(badEbook);
+    }));
+    ++g_checks;
+    assert(throwsExpected<std::invalid_argument>([]() {
+        std::istringstream badMagazine(
+            "CATALOG_V2 2 MAGAZINE \"M\" \"Title\" \"Publisher\" 2024 100 \"INR\" "
+            "\"ISSN\" 12 1 -1 \"INR\" 0");
+        (void)Catalog::load(badMagazine);
+    }));
 }
 
 
@@ -3245,6 +3622,7 @@ static void testAcquisitionInputSafety() {
 
 int main() {
     testJournal();
+    testMagazine();
     testMoney();
     testResourcesAndCost();
     testCatalog();
@@ -3259,6 +3637,7 @@ int main() {
     testDepartmentBudgets();
     testYearEndRollover();
     testAllOrNothingBatch();
+    testPriorityBatchOrdering();
     testVendors();
     testCatalogueSearchAndPersistence();
     testLending();

@@ -19,6 +19,7 @@
 #include "bookmgmt/ElectronicResource.h"
 #include "bookmgmt/Exceptions.h"
 #include "bookmgmt/MT26009_Journal.h"
+#include "bookmgmt/MT26009_Magazine.h"
 #include "bookmgmt/MT26009_Thesis.h"
 
 namespace bookmgmt {
@@ -137,6 +138,20 @@ void writeResourceLine(std::ostream& os, const Resource& r, int holdings) {
         writeString(os, p->platformFee().currency());
         os << ' ';
         writeAuthors(os, p->authors());
+        os << ' ' << holdings << '\n';
+        return;
+    }
+
+    // Magazine derives from Journal, so serialize it first to preserve type.
+    if (const auto* p = dynamic_cast<const Magazine*>(&r)) {
+        os << "MAGAZINE";
+        writeBase(os, r);
+        os << ' ';
+        writeString(os, p->issn());
+        os << ' ' << p->issuesPerYear()
+           << ' ' << p->subscriptionYears()
+           << ' ' << p->postagePerIssue().minorUnits() << ' ';
+        writeString(os, p->postagePerIssue().currency());
         os << ' ' << holdings << '\n';
         return;
     }
@@ -440,6 +455,25 @@ Catalog Catalog::load(std::istream& is) {
                 id, title, std::move(authors), isbn, publisher, year, price,
                 accessUrl, ebookFormatFromString(formatText), drm,
                 licenseFromString(licenseText), moneyFromMinor(platformMinor, platformCurrency));
+        } else if (type == "MAGAZINE") {
+            std::string issn;
+            int issues = 0;
+            int subscriptionYears = 0;
+            std::int64_t postageMinor = 0;
+            if (!readString(is, issn) ||
+                !(is >> issues >> subscriptionYears >> postageMinor)) {
+                throw std::invalid_argument("malformed MAGAZINE record");
+            }
+            std::string postageCurrency = priceCurrency;
+            if (currencyAware && !readString(is, postageCurrency)) {
+                throw std::invalid_argument("malformed MAGAZINE postage currency");
+            }
+            if (!(is >> holdings)) {
+                throw std::invalid_argument("malformed MAGAZINE holdings");
+            }
+            resource = std::make_unique<Magazine>(
+                id, title, issn, issues, publisher, year, price,
+                moneyFromMinor(postageMinor, postageCurrency), subscriptionYears);
         } else if (type == "JOURNAL") {
             std::string issn;
             int issues = 0;

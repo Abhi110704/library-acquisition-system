@@ -40,17 +40,16 @@ Journal::Journal(std::string id, std::string title, std::string issn,
     }
 }
 
-Money Journal::costFor(int copies) const {
+Money Journal::subscriptionCostBeforeBulkDiscount(int copies) const {
     requirePositive(copies);
+    return unitPrice() * copies * subscriptionYears_;
+}
 
-    // Annual subscription price × copies × subscription years.
-    Money total = unitPrice() * copies * subscriptionYears_;
-
-    // Apply the 10% bulk discount for 10 or more copies.
+Money Journal::costFor(int copies) const {
+    Money total = subscriptionCostBeforeBulkDiscount(copies);
     if (copies >= 10) {
         total = total.percentOf(90);
     }
-
     return total;
 }
 
