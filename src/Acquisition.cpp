@@ -74,9 +74,9 @@ void AcquisitionManager::addVendor(
             throw std::invalid_argument("vendor price currency must match resource currency");
         }
     } else {
-        for (const Resource* resource : catalog_.all()) {
-            if (resource->title() == key &&
-                resource->unitPrice().currency() != currency) {
+        for (const Resource* titleResource : catalog_.all()) {
+            if (titleResource->title() == key &&
+                titleResource->unitPrice().currency() != currency) {
                 throw std::invalid_argument("vendor price currency must match resource currency");
             }
         }
