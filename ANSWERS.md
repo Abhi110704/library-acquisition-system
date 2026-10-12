@@ -87,3 +87,14 @@ The expanded suite also exercises arithmetic overflow (including percentage over
 **Magazine:** implemented as a subclass of Journal. Its total includes the subscription price and per-issue postage over the subscription term. The print bulk discount applies to the combined total. Tests cover boundary quantities, invalid postage/currency, overflow, vendor quotes, and save/load concrete-type preservation. Priority tests cover extreme integer priorities, equal-priority stability, budget competition, atomic success, and atomic rejection without changing holdings or spending.
 
 **Priority-based batch processing:** requests are processed in descending priority while preserving input order for equal priorities. Both ordinary and all-or-nothing batches use the same stable ordering; tests cover extreme integer priorities, ties, scarce budgets, and atomic failure without state changes.
+
+## LLM Used
+
+OpenAI ChatGPT (Codex) was used as an assistance tool to review the assignment requirements, inspect the implementation for missing cases, improve and run tests, and check the submission files. The submitted code and test results were reviewed in the project repository.
+
+### Representative Prompt Used
+
+> Review this OOPD Assignment 2 project against the assignment PDF and README. Check the required features, including the Magazine class and its edge cases; inspect naming and author-comment requirements; run the available tests; report failures or gaps; and prepare a clean ZIP containing the required submission files.
+
+This prompt is a representative summary of the requests used during the project work, not a verbatim transcript of every prompt.
+
