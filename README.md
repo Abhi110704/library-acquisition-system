@@ -4,6 +4,18 @@
 
 A dependency-free library-acquisition system that models print and electronic resources, pricing rules, budgets and quotas, order history, catalogue persistence, lending, and currency-safe money calculations.
 
+## About
+
+A dependency-free C++17 system for library acquisitions. It models print and electronic resources (books, e-books, audiobooks, journals, magazines, and theses), applies pricing, discount, and tax rules, and manages department budgets, category quotas, vendor selection, order history, lending, and catalogue persistence. Money calculations are currency-safe, using fixed-point arithmetic and rejecting mixed-currency operations.
+
+**Key features:**
+- Resource hierarchy with inheritance and runtime polymorphism
+- Pricing rules: hardcover surcharge, bulk discounts, electronic seat pricing, and taxes
+- Department budgets with carry-forward, quotas, batch orders, and cancellations with refunds
+- Search by author, ISBN/ISSN, and publication year, with save/load persistence
+- Borrowing and electronic-session limits based on holdings
+- Assertion-based test suite built with CMake
+
 ## Build and run
 
 Use a Debug build so tests always execute their assertions:
