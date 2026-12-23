@@ -1,7 +1,7 @@
-// MT26009 - Abhiyanshu Anand
+//  - Abhiyanshu Anand
 #pragma once
 
-#include "bookmgmt/MT26009_Journal.h"
+#include "bookmgmt/Journal.h"
 
 namespace bookmgmt {
 

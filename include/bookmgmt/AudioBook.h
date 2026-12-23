@@ -1,4 +1,4 @@
-// MT26009 - Abhiyanshu Anand
+//  - Abhiyanshu Anand
 #pragma once
 
 #include <string>

@@ -135,7 +135,7 @@ include/bookmgmt/             Public headers
 src/                          Implementations
 examples/demo.cpp             End-to-end example
 tests/test_main.cpp           Assert-based regression suite
-ANSWERS.md                    Q1–Q16 implementation notes
+DESIGN_NOTES.md                    Q1–Q16 implementation notes
 CMakeLists.txt                Library, demo, test target and CTest registration
 .github/workflows/cpp-tests.yml  Debug build/test workflow
 ```

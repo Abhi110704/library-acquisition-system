@@ -1,4 +1,4 @@
-// MT26009 - Abhiyanshu Anand
+//  - Abhiyanshu Anand
 #pragma once
 // Q14: Lending support for print copies and electronic sessions.
 

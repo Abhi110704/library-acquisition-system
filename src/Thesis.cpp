@@ -1,5 +1,5 @@
-// MT26009 - Abhiyanshu Anand
-#include "bookmgmt/MT26009_Thesis.h"
+//  - Abhiyanshu Anand
+#include "bookmgmt/Thesis.h"
 
 #include <cctype>
 #include <ostream>

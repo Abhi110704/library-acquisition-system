@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14)
-project(BookManagement LANGUAGES CXX)
+project(library_acquisition_system LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,15 +10,15 @@ add_library(bookmgmt
     src/Resource.cpp
     src/Book.cpp
     src/ElectronicResource.cpp
-    src/MT26009_Journal.cpp
-    src/MT26009_Magazine.cpp
+    src/Journal.cpp
+    src/Magazine.cpp
     src/Budget.cpp
     src/Catalog.cpp
     src/Acquisition.cpp
-    src/MT26009_Lending.cpp
-    src/MT26009_EBook.cpp
-    src/MT26009_AudioBook.cpp
-    src/MT26009_Thesis.cpp
+    src/Lending.cpp
+    src/EBook.cpp
+    src/AudioBook.cpp
+    src/Thesis.cpp
 )
 target_include_directories(bookmgmt PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 

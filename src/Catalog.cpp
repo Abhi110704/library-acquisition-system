@@ -13,14 +13,14 @@
 #include <string>
 #include <utility>
 
-#include "bookmgmt/MT26009_AudioBook.h"
+#include "bookmgmt/AudioBook.h"
 #include "bookmgmt/Book.h"
-#include "bookmgmt/MT26009_EBook.h"
+#include "bookmgmt/EBook.h"
 #include "bookmgmt/ElectronicResource.h"
 #include "bookmgmt/Exceptions.h"
-#include "bookmgmt/MT26009_Journal.h"
-#include "bookmgmt/MT26009_Magazine.h"
-#include "bookmgmt/MT26009_Thesis.h"
+#include "bookmgmt/Journal.h"
+#include "bookmgmt/Magazine.h"
+#include "bookmgmt/Thesis.h"
 
 namespace bookmgmt {
 

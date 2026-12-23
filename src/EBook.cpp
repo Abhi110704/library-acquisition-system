@@ -1,5 +1,5 @@
-// MT26009 - Abhiyanshu Anand
-#include "bookmgmt/MT26009_EBook.h"
+//  - Abhiyanshu Anand
+#include "bookmgmt/EBook.h"
 #include "bookmgmt/Book.h"
 
 #include <cctype>

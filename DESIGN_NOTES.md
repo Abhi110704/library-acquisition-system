@@ -1,10 +1,9 @@
-# OOPD Assignment 2 - Abhiyanshu Anand
+# Library Acquisition System - Design Notes
 
-Roll Number: MT26009
 
-## Questions Attempted
+## Features Implemented
 
-I attempted all questions from Q1 to Q16.
+This document describes the implemented features.
 
 ## Q1 - Journal
 
@@ -90,15 +89,15 @@ The expanded suite also exercises arithmetic overflow (including percentage over
 
 ## LLM Used
 
-OpenAI ChatGPT (Codex) was used as an assistance tool to review the assignment requirements, inspect the implementation for missing cases, improve and run tests, and check the submission files. The submitted code and test results were reviewed in the project repository.
+OpenAI ChatGPT (Codex) was used as an assistance tool to review the project requirements, inspect the implementation for missing cases, improve and run tests, and check the submission files. The submitted code and test results were reviewed in the project repository.
 
 ### Questions and Prompts Used (Refined)
 
 The following prompts are clarified versions of the questions and requests used during the project work. They preserve the intent of the requests; they are not verbatim transcripts.
 
-1. **Assignment review:** Compare the complete project with the assignment PDF and README. Verify every required question and feature, identify omissions or conflicts, and report the result as a checklist.
+1. **Project review:** Compare the complete project with the project PDF and README. Verify every required question and feature, identify omissions or conflicts, and report the result as a checklist.
 2. **Implementation and edge-case testing:** Review the implementation and run the available tests. Check normal, boundary, invalid, and failure inputs, including the Magazine class in the README extension exercises. Report any failing tests, missing checks, or behavior that could leave state inconsistent.
-3. **Submission naming and contents:** Check which files are supplied starter files and which were added. Verify the required `MT26009_` file naming and beginning-of-file author comments for added code, while respecting the stated exceptions for README and Makefile and the exact answer-file name required by the assignment.
+3. **Submission naming and contents:** Check which files are supplied starter files and which were added. Verify the required `` file naming and beginning-of-file author comments for added code, while respecting the stated exceptions for README and Makefile and the exact answer-file name required by the project.
 4. **GitHub and local repository:** Verify that the GitHub default branch contains the expected project files and that the local copy agrees. Check the branch count and the latest available build and test status.
-5. **Submission archive:** Prepare and verify a ZIP named `MT26009_A2.zip` with the required project contents. Remove generated build artifacts and unrelated files from the archive, then confirm the archive opens and contains the updated answer file.
+5. **Submission archive:** Prepare and verify a ZIP named `A2.zip` with the required project contents. Remove generated build artifacts and unrelated files from the archive, then confirm the archive opens and contains the updated answer file.
 

@@ -1,5 +1,5 @@
-// MT26009 - Abhiyanshu Anand
-#include "bookmgmt/MT26009_Magazine.h"
+//  - Abhiyanshu Anand
+#include "bookmgmt/Magazine.h"
 
 #include <ostream>
 #include <stdexcept>

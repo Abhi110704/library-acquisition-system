@@ -1,5 +1,5 @@
-// MT26009 - Abhiyanshu Anand
-#include "bookmgmt/MT26009_Journal.h"
+//  - Abhiyanshu Anand
+#include "bookmgmt/Journal.h"
 
 #include <cctype>
 #include <ostream>

@@ -14,7 +14,7 @@
 #include <string>
 
 #include "bookmgmt/bookmgmt.h"
-#include "bookmgmt/MT26009_Lending.h"
+#include "bookmgmt/Lending.h"
 
 using namespace bookmgmt;
 
