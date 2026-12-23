@@ -1,12 +1,8 @@
-# BookManagement — OOPD Assignment 2
+# Library Acquisition System
 
-**Student:** Abhiyanshu Anand  
-**Roll number:** MT26009  
 **Language:** C++17
 
 A dependency-free library-acquisition system that models print and electronic resources, pricing rules, budgets and quotas, order history, catalogue persistence, lending, and currency-safe money calculations.
-
-**Numbering note:** in the official assignment PDF, Q4 is hardcover pricing. In the original starter README, Exercise 4 is Magazine. These are different numbering systems, and both features are implemented and tested here.
 
 ## Build and run
 
@@ -50,32 +46,28 @@ Resource
 - **Magazine:** derives from Journal and adds postage for each issue.
 - **Thesis:** university, degree and supervisor; the price defaults to zero.
 
-## Assignment feature coverage
+## Feature coverage
 
-The repository implements the following Q1–Q16 features:
+The repository implements the following features:
 
-| Question | Implemented behavior |
-|---|---|
-| Q1–Q3 | Journal, EBook, AudioBook and Thesis resource types |
-| Q4 | 20% hardcover surcharge |
-| Q5 | 10% discount on print quantities of at least 10; electronic seats after seat 50 are half price |
-| Q6 | Configurable print/electronic tax rates; reports include pre-tax, tax and post-tax costs; budgets check post-tax cost |
-| Q7 | Per-category limit on distinct purchased titles |
-| Q8 | Cancellation of an approved order, including budget/quota refund, holdings reduction and a separate history entry |
-| Q9 | Independent department budgets |
-| Q10 | Configurable year-end carry-forward and warnings when usage is strictly above 80% |
-| Q11 | Optional all-or-nothing batch processing |
-| Q12 | Cheapest registered vendor offer is selected and stored in the purchase record |
-| Q13 | Author, ISBN/ISSN and inclusive year-range search; save/load recreates concrete resource types |
-| Q14 | Print borrowing/returns and electronic sessions constrained by holdings |
-| Q15 | Currency-aware fixed-point `Money`; mixed-currency operations are rejected |
-| Q16 | Standard C++ `assert` tests, with assertion checks kept enabled in test builds |
+- Journal, EBook, AudioBook and Thesis resource types
+- 20% hardcover surcharge
+- 10% discount on print quantities of at least 10; electronic seats after seat 50 are half price
+- Configurable print/electronic tax rates; reports include pre-tax, tax and post-tax costs; budgets check post-tax cost
+- Per-category limit on distinct purchased titles
+- Cancellation of an approved order, including budget/quota refund, holdings reduction and a separate history entry
+- Independent department budgets
+- Configurable year-end carry-forward and warnings when usage is strictly above 80%
+- Optional all-or-nothing batch processing
+- Cheapest registered vendor offer is selected and stored in the purchase record
+- Author, ISBN/ISSN and inclusive year-range search; save/load recreates concrete resource types
+- Print borrowing/returns and electronic sessions constrained by holdings
+- Currency-aware fixed-point `Money`; mixed-currency operations are rejected
+- Standard C++ `assert` tests, with assertion checks kept enabled in test builds
 
-## Original starter README exercise coverage (1–19)
+## Extension feature coverage
 
-The starter README numbers its extension exercises differently from the official assignment's Q1–Q16 table above. All 19 starter-README exercises are implemented in this branch.
-
-| Starter README exercise | Implemented behavior |
+| # | Implemented behavior |
 |---|---|
 | 1 | Journal with ISSN, issue frequency, subscription term and print pricing |
 | 2 | EBook with authors, ISBN, supported format, DRM flag and inherited electronic pricing |
